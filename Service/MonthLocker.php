@@ -37,8 +37,9 @@ final class MonthLocker
             if ($m->isLocked()) {
                 continue;
             }
-            $endOfMonth = (new \DateTimeImmutable($m->getMonth()->format('Y-m-01'), $tz))->modify('last day of this month')->setTime(23, 59, 59);
-            if ($endOfMonth > $now) {
+            // Abschluss ab dem letzten Tag des Monats erlaubt (Stunden muessen am Monatsletzten raus)
+            $lastDay = (new \DateTimeImmutable($m->getMonth()->format('Y-m-01'), $tz))->modify('last day of this month')->setTime(0, 0, 0);
+            if ($lastDay > $now) {
                 continue;
             }
             // Monate komplett vor dem ersten Arbeitstag trotzdem sperren, damit die Zählung "x/12" stimmt

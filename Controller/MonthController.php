@@ -138,8 +138,9 @@ final class MonthController extends AbstractController
         $now = new \DateTimeImmutable('now', $tz);
         $monthModel = $this->workingTimeService->getMonth($profile, $date, $now);
         $isLocked = $monthModel->isLocked();
-        $endOfMonth = $date->modify('last day of this month')->setTime(23, 59, 59);
-        $canLock = !$isLocked && $endOfMonth < $now && !$request->query->getBoolean('nolock');
+        // Abschluss ab dem letzten Tag des Monats erlaubt
+        $lastDay = $date->modify('last day of this month')->setTime(0, 0, 0);
+        $canLock = !$isLocked && $lastDay <= $now && !$request->query->getBoolean('nolock');
 
         $mailTo = $this->settings->string('mail_to');
         $data = [

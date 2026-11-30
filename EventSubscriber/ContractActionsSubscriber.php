@@ -51,8 +51,9 @@ final class ContractActionsSubscriber implements EventSubscriberInterface
         ];
 
         $tz = new \DateTimeZone($profile->getTimezone());
-        $endOfMonth = (new \DateTimeImmutable($month->getMonth()->format('Y-m-01'), $tz))->modify('last day of this month')->setTime(23, 59, 59);
-        $isPast = $endOfMonth < new \DateTimeImmutable('now', $tz);
+        // Abschluss ab dem letzten Tag des Monats anbieten
+        $lastDay = (new \DateTimeImmutable($month->getMonth()->format('Y-m-01'), $tz))->modify('last day of this month')->setTime(0, 0, 0);
+        $isPast = $lastDay <= new \DateTimeImmutable('now', $tz);
 
         if (!$month->isLocked()) {
             if ($isPast) {
