@@ -21,6 +21,6 @@ final class CalcController extends AbstractController
             throw $this->createNotFoundException('Funktion ist ausgeschaltet');
         }
 
-        return $this->render('@WorkTimeLite/calc.html.twig', ['verlegeart' => $settings->string('verlegeart', 'C')]);
+        return $this->render('@WorkTimeLite/calc.html.twig', ['verlegeart' => $settings->string('verlegeart', 'C'), 'useKnowledge' => $settings->bool('site_knowledge', true)]);
     }
 }

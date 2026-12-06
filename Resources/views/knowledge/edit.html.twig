@@ -1,0 +1,23 @@
+{% extends '@WorkTimeLite/_base.html.twig' %}
+{% block page_title %}{{ e ? 'Bearbeiten' : 'Neuer Eintrag' }}{% endblock %}
+{% block wtl %}
+<div class="mb-3"><a class="btn" href="{{ e ? path('wtl_knowledge_view', {id: e.id}) : path('wtl_knowledge') }}"><i class="fas fa-chevron-left me-1"></i>Zurück</a></div>
+<form method="post" enctype="multipart/form-data" class="card"><div class="card-body">
+    <input type="hidden" name="_token" value="{{ csrf_token('wtl_knowledge') }}">
+    <input name="title" class="form-control form-control-lg mb-2" placeholder="Titel, z. B. Wallbox XY – Anschluss" value="{{ e.title|default('') }}" required>
+    <div class="row g-2 mb-2">
+        <div class="col-5"><select name="category" class="form-select"><option value="">Kategorie</option>{% for c in categories %}<option {{ e and e.category == c ? 'selected' }}>{{ c }}</option>{% endfor %}</select></div>
+        <div class="col-7"><input name="tags" class="form-control" placeholder="Stichworte" value="{{ e.tags|default('') }}"></div>
+    </div>
+    <textarea name="body" rows="10" class="form-control mb-2" data-wtl-dictate placeholder="Notiz, Klemmenbelegung, Einstellungen, Trick …">{{ e.body|default('') }}</textarea>
+    <label class="form-label">Bild (Anschlussplan, Typenschild …)</label>
+    <input type="file" name="image" accept="image/*" class="form-control mb-2">
+    {% if e and e.image %}<label class="form-check mb-2"><input type="checkbox" name="remove_image" value="1" class="form-check-input"><span class="form-check-label">Bild entfernen</span></label>{% endif %}
+    <label class="form-check"><input type="checkbox" name="pinned" value="1" class="form-check-input" {{ e and e.pinned ? 'checked' }}><span class="form-check-label">Oben anheften</span></label>
+    <label class="form-check mb-3"><input type="checkbox" name="shared" value="1" class="form-check-input" {{ e and e.shared ? 'checked' }}><span class="form-check-label">Für alle Benutzer sichtbar</span></label>
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary flex-fill"><i class="fas fa-save me-1"></i>Speichern</button>
+        {% if e %}<button class="btn btn-ghost-danger" name="action" value="delete" formnovalidate><i class="fas fa-trash"></i></button>{% endif %}
+    </div>
+</div></form>
+{% endblock %}

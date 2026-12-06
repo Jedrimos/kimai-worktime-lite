@@ -91,6 +91,11 @@ final class SearchController extends AbstractController
                     $results['Werkzeug'][] = ['title' => $r['name'], 'sub' => 'liegt: ' . ($r['location'] ?: 'unbekannt'), 'url' => $this->generateUrl('wtl_tools'), 'icon' => 'fa-tools'];
                 }
             }
+            if ($this->tableExists('kimai2_wtl_maint')) {
+                foreach ($this->db->fetchAllAssociative('SELECT customer_id, title, next_date, note FROM kimai2_wtl_maint WHERE user_id = ? AND (title LIKE ? OR note LIKE ?) LIMIT 10', [$uid, $like, $like]) as $r) {
+                    $results['Wartung'][] = ['title' => $r['title'], 'sub' => $r['next_date'] ? 'fällig ' . date('d.m.Y', strtotime((string) $r['next_date'])) : '', 'url' => $this->generateUrl('wtl_maint', ['customer' => $r['customer_id']]), 'icon' => 'fa-calendar-check'];
+                }
+            }
             if ($this->tableExists('kimai2_wtl_knowledge')) {
                 foreach ($this->db->fetchAllAssociative('SELECT id, title, category FROM kimai2_wtl_knowledge WHERE (user_id = ? OR shared = 1) AND (title LIKE ? OR body LIKE ? OR tags LIKE ?) LIMIT 15', [$uid, $like, $like, $like]) as $r) {
                     $results['Wissen'][] = ['title' => $r['title'], 'sub' => $r['category'], 'url' => $this->generateUrl('wtl_knowledge_view', ['id' => $r['id']]), 'icon' => 'fa-book'];

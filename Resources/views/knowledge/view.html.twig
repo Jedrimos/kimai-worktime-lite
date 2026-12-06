@@ -1,0 +1,14 @@
+{% extends '@WorkTimeLite/_base.html.twig' %}
+{% block page_title %}{{ e.title }}{% endblock %}
+{% block wtl %}
+<div class="d-flex gap-2 mb-3">
+    <a class="btn" href="{{ path('wtl_knowledge') }}"><i class="fas fa-chevron-left me-1"></i>Wissen</a>
+    {% if own %}<a class="btn ms-auto" href="{{ path('wtl_knowledge_edit', {id: e.id}) }}"><i class="fas fa-pen me-1"></i>Bearbeiten</a>{% endif %}
+</div>
+<div class="card"><div class="card-body">
+    <div class="h2 mb-1">{{ e.title }}</div>
+    <div class="small text-secondary mb-3">{{ e.category }}{% if e.tags %} · {{ e.tags }}{% endif %}</div>
+    {% if e.image %}<a href="{{ path('wtl_knowledge_image', {id: e.id}) }}" target="_blank"><img src="{{ path('wtl_knowledge_image', {id: e.id}) }}" class="img-fluid rounded mb-3"></a>{% endif %}
+    <div style="white-space: pre-wrap; font-size: 1.05rem; line-height: 1.6">{{ e.body|e|replace({'**': ''})|raw }}</div>
+</div></div>
+{% endblock %}

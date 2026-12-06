@@ -1,0 +1,6 @@
+{% if useCalc|default(true) %}
+<div class="btn-group mb-3">
+    <a class="btn {{ active == 'wissen' ? 'btn-primary' : '' }}" href="{{ path('wtl_knowledge') }}"><i class="fas fa-book me-1"></i>Wissen</a>
+    <a class="btn {{ active == 'calc' ? 'btn-primary' : '' }}" href="{{ path('wtl_calc') }}"><i class="fas fa-calculator me-1"></i>Rechner</a>
+</div>
+{% endif %}

@@ -145,6 +145,12 @@
         </div>
     </div>
 
+    {% if dueMaint|length > 0 %}
+        <div class="alert alert-info py-2 mb-3"><div class="w-100">
+            <div class="fw-bold mb-1"><i class="fas fa-calendar-check me-1"></i>Wartung fällig</div>
+            {% for m in dueMaint %}<a class="btn btn-sm me-1 mb-1" href="{{ path('wtl_maint', {customer: m.customer_id}) }}">{{ m.title }} · {{ m.next_date|date('d.m.') }}</a>{% endfor %}
+        </div></div>
+    {% endif %}
     {% if dueTests|length > 0 %}
         <div class="alert alert-info py-2 mb-3"><div class="w-100">
             <div class="fw-bold mb-1"><i class="fas fa-clipboard-check me-1"></i>Prüfung fällig</div>

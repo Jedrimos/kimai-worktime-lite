@@ -149,6 +149,7 @@ final class TestController extends AbstractController
             'useQr' => $this->settings->bool('site_qr', true),
             'qrToken' => $this->monteur->qrToken($user->getId(), $id),
             'useZip' => $this->settings->bool('site_zip', true),
+            'useMaint' => $this->settings->bool('site_maint', true),
         ]);
     }
 

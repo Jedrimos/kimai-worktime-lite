@@ -115,6 +115,7 @@ final class SiteController extends AbstractController
         }
 
         return $this->render('@WorkTimeLite/site/index.html.twig', [
+            'useMaint' => $this->settings->bool('site_maint', true),
             'statusLabels' => MonteurRepository::STATUS,
             'useStatus' => $this->settings->bool('site_status', true),
             'templates' => $this->settings->bool('site_templates', true) ? $this->monteur->templates($user->getId()) : [],

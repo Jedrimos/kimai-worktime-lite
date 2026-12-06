@@ -7,6 +7,7 @@
     .wtl-calc .tab-pane { padding-top: 1rem; }
     .wtl-calc table td, .wtl-calc table th { font-variant-numeric: tabular-nums; }
 </style>
+{% if useKnowledge|default(false) %}{% include '@WorkTimeLite/knowledge/_switch.html.twig' with {active: 'calc'} %}{% endif %}
 <div class="wtl-calc">
 <ul class="nav nav-tabs flex-nowrap overflow-auto" role="tablist">
     <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#t-qs">Querschnitt</a></li>
