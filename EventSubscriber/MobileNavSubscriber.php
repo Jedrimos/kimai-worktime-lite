@@ -61,7 +61,7 @@ final class MobileNavSubscriber implements EventSubscriberInterface
     .wtl-bottom-nav a i { font-size: 1.25rem; }
     .wtl-bottom-nav a.active { color: var(--tblr-primary, #206bc4); }
     .wtl-bottom-nav a.wtl-fab i { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-        background: var(--tblr-success, #2fb344); color: #fff; font-size: 1.5rem; margin-top: -26px; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+        background: #03a9f4; color: #fff; font-size: 1.5rem; margin-top: -26px; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
     .wtl-bottom-nav a.wtl-fab { color: var(--tblr-body-color, #1d273b); }
     body.wtl-mobile .page-header.wtl-empty { display: none !important; }
     body.wtl-mobile .page-body { margin-top: .75rem !important; }

@@ -158,11 +158,36 @@ final class SystemConfigurationSubscriber implements EventSubscriberInterface
         $config[] = $this->cfg('storage_webdav_user')->setType(TextType::class);
         $config[] = $this->cfg('storage_webdav_password')->setType(PasswordType::class)->setOptions(['always_empty' => false]);
 
-        $event->addConfiguration(
-            (new SystemConfiguration('work_time_lite'))
-                ->setTranslation('wtl.settings')
-                ->setTranslationDomain('messages')
-                ->setConfiguration($config)
-        );
+        // In übersichtliche Gruppen aufteilen (die Schlüssel bleiben work_time_lite.*)
+        $groups = [
+            'time' => '/^work_time_lite\.(input_|day_buttons|smart_begin|custom_fields|companions|site_companions|quick_create|auto_team|absence_|holiday_mode|tax_|ampel_|site_tax|site_ampel|zoll_employer)/',
+            'site' => '/^work_time_lite\.(site_today|today_stamp|site_feierabend|site_packlist|site_todos|site_photos|site_meters|site_favorites|site_templates|site_status|site_access|site_report|site_tools|site_stock|site_calc|site_search|site_share|site_undo|site_knowledge|site_maint|dictate)/',
+            'doku' => '/^work_time_lite\.(site_circuits|site_tests|site_qr|verlegeart|ai_|site_offer|offer_)/',
+            'mobile' => '/^work_time_lite\.(mobile_nav)/',
+            'close' => '/^work_time_lite\.(close_|smtp_|mail_)/',
+            'storage' => '/^work_time_lite\.(storage_)/',
+        ];
+        $buckets = array_fill_keys(array_keys($groups), []);
+        foreach ($config as $c) {
+            $target = 'site';
+            foreach ($groups as $g => $re) {
+                if (preg_match($re, $c->getName())) {
+                    $target = $g;
+                    break;
+                }
+            }
+            $buckets[$target][] = $c;
+        }
+        foreach ($buckets as $g => $list) {
+            if ($list === []) {
+                continue;
+            }
+            $event->addConfiguration(
+                (new SystemConfiguration('work_time_lite' . ($g === 'time' ? '' : '_' . $g)))
+                    ->setTranslation('wtl.settings.' . $g)
+                    ->setTranslationDomain('messages')
+                    ->setConfiguration($list)
+            );
+        }
     }
 }

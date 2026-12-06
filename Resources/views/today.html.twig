@@ -71,7 +71,7 @@
                     </div>
                     {% if soll > 0 %}
                         {% set pct = min(100, (worked / soll * 100)|round) %}
-                        <div class="progress mb-3"><div class="progress-bar {{ pct >= 100 ? 'bg-success' : 'bg-primary' }}" style="width: {{ pct }}%"></div></div>
+                        <div class="progress mb-3"><div class="progress-bar" style="background:#03a9f4;width: {{ pct }}%"></div></div>
                     {% endif %}
 
                     {% if stamp and running|length > 0 %}
@@ -85,11 +85,11 @@
                     {% elseif stamp and siteTs %}
                         <div class="d-flex gap-2 mb-3">
                             <form method="post" action="{{ path('wtl_today_start', {id: siteTs.id}) }}" class="flex-fill"><input type="hidden" name="_token" value="{{ token }}">
-                                <button class="btn btn-success w-100 btn-xl"><i class="fas fa-play me-2"></i>Start</button></form>
+                                <button class="btn wtl-accent w-100 btn-xl"><i class="fas fa-play me-2"></i>Start</button></form>
                             <a class="btn btn-xl" href="{{ path('timesheet_create') }}"><i class="fas fa-plus"></i></a>
                         </div>
                     {% else %}
-                        <a class="btn btn-success w-100 btn-xl mb-3" href="{{ path('timesheet_create') }}"><i class="fas fa-plus me-2"></i>Zeit eintragen</a>
+                        <a class="btn wtl-accent w-100 btn-xl mb-3" href="{{ path('timesheet_create') }}"><i class="fas fa-plus me-2"></i>Zeit eintragen</a>
                     {% endif %}
 
                     {% for t in todays %}

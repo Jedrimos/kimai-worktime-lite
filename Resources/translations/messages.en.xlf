@@ -730,6 +730,30 @@
         <source>wtl.cfg.verlegeart</source>
         <target>Standard-Verlegeart für den Querschnitts-Check</target>
       </trans-unit>
+      <trans-unit id="wtl182" resname="wtl.settings.time">
+        <source>wtl.settings.time</source>
+        <target>Toolbox · Zeit, Eingabe &amp; Abwesenheiten</target>
+      </trans-unit>
+      <trans-unit id="wtl183" resname="wtl.settings.site">
+        <source>wtl.settings.site</source>
+        <target>Toolbox · Baustelle &amp; Heute</target>
+      </trans-unit>
+      <trans-unit id="wtl184" resname="wtl.settings.doku">
+        <source>wtl.settings.doku</source>
+        <target>Toolbox · Elektro-Doku, Angebote &amp; KI</target>
+      </trans-unit>
+      <trans-unit id="wtl185" resname="wtl.settings.mobile">
+        <source>wtl.settings.mobile</source>
+        <target>Toolbox · Handy</target>
+      </trans-unit>
+      <trans-unit id="wtl186" resname="wtl.settings.close">
+        <source>wtl.settings.close</source>
+        <target>Toolbox · Monatsabschluss &amp; E-Mail</target>
+      </trans-unit>
+      <trans-unit id="wtl187" resname="wtl.settings.storage">
+        <source>wtl.settings.storage</source>
+        <target>Toolbox · Ablage (Ordner / WebDAV)</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
