@@ -1,0 +1,50 @@
+<html><head><style>
+    body { font-family: dejavusans, sans-serif; font-size: 9.5pt; color: #222; }
+    .muted { color: #666; } h1 { font-size: 16pt; margin: 0 0 2mm 0; color: #0288c7; }
+    table.pos { width: 100%; border-collapse: collapse; margin-top: 5mm; }
+    table.pos th { background: #e6f5fd; text-align: left; padding: 2mm; font-size: 8.5pt; border-bottom: 0.4mm solid #03a9f4; }
+    table.pos td { padding: 2mm; border-bottom: 0.2mm solid #ddd; vertical-align: top; }
+    .r { text-align: right; white-space: nowrap; }
+    table.sum td { padding: 1mm 2mm; } .big { font-size: 11pt; font-weight: bold; }
+</style></head><body>
+<table width="100%"><tr>
+    <td style="vertical-align: top; width: 60%">
+        <div class="muted" style="font-size: 7pt; margin-bottom: 1mm">{{ sender|split("\n")|map(l => l|trim)|filter(l => l)|join(' · ') }}</div>
+        <div style="font-size: 10pt; margin-top: 4mm">
+            {% if customer.company %}{{ customer.company }}<br>{% endif %}
+            {% if customer.contact %}{{ customer.contact }}<br>{% elseif not customer.company %}{{ customer.name }}<br>{% endif %}
+            {{ customer.address|default('')|nl2br }}
+        </div>
+    </td>
+    <td style="vertical-align: top; text-align: right">
+        {% if logo %}<img src="{{ logo }}" style="max-height: 18mm; max-width: 50mm"><br>{% endif %}
+        <div style="margin-top: 2mm">{{ sender|nl2br }}</div>
+    </td>
+</tr></table>
+<div style="margin-top: 12mm">
+    <table width="100%"><tr><td><h1>Angebot {{ offer.number }}</h1><div class="big" style="font-weight: normal">{{ d.title|default(project.name) }}</div></td>
+    <td class="r" style="vertical-align: bottom">Datum: {{ offer.offer_date|date('d.m.Y') }}<br>gültig bis: {{ offer.offer_date|date_modify('+' ~ d.valid ~ ' days')|date('d.m.Y') }}</td></tr></table>
+</div>
+<p style="margin-top: 6mm">Sehr geehrte Damen und Herren,<br>{{ d.intro }}</p>
+<table class="pos">
+    <thead><tr><th style="width: 8mm">Pos.</th><th class="r" style="width: 18mm">Menge</th><th>Bezeichnung</th><th class="r" style="width: 24mm">Einzelpreis</th><th class="r" style="width: 26mm">Gesamt</th></tr></thead>
+    <tbody>
+    {% for r in d.rows %}
+        <tr><td>{{ loop.index }}</td><td class="r">{{ r.qty|number_format(r.qty == r.qty|round ? 0 : 2, ',', '.') }} {{ r.unit }}</td><td>{{ r.text }}</td><td class="r">{{ r.price|number_format(2, ',', '.') }} €</td><td class="r">{{ r.total|number_format(2, ',', '.') }} €</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+<table class="sum" style="margin-left: auto; margin-top: 3mm; width: 75mm">
+    {% if d.small %}
+        <tr><td class="big">Gesamtbetrag</td><td class="r big">{{ d.net|number_format(2, ',', '.') }} €</td></tr>
+    {% else %}
+        <tr><td>Nettobetrag</td><td class="r">{{ d.net|number_format(2, ',', '.') }} €</td></tr>
+        <tr><td>zzgl. 19 % USt.</td><td class="r">{{ d.vat|number_format(2, ',', '.') }} €</td></tr>
+        <tr><td class="big">Gesamtbetrag</td><td class="r big">{{ (d.net + d.vat)|number_format(2, ',', '.') }} €</td></tr>
+    {% endif %}
+</table>
+{% if d.small %}<p style="margin-top: 6mm">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>{% endif %}
+<p style="margin-top: 6mm">Wir freuen uns auf Ihren Auftrag. Bei Fragen sind wir gerne für Sie da.</p>
+<p>Mit freundlichen Grüßen</p>
+{% if footer %}<htmlpagefooter name="f"><div class="muted" style="font-size: 7.5pt; text-align: center; border-top: 0.2mm solid #ccc; padding-top: 1.5mm">{{ footer|nl2br }}</div></htmlpagefooter><sethtmlpagefooter name="f" value="on" />{% endif %}
+</body></html>

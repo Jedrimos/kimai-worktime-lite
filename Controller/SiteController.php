@@ -433,6 +433,8 @@ final class SiteController extends AbstractController
     private function formHelpers(Request $request, User $user, string $kind): array
     {
         return [
+            'canOffer' => $kind !== 'notiz' && $this->settings->bool('site_offer', true) && (bool) $user->getPreferenceValue('wtl_business', false, false),
+            'canAi' => $kind !== 'notiz' && trim($this->settings->string('ai_api_key')) !== '',
             'favorites' => $kind !== 'notiz' && $this->settings->bool('site_favorites', true) ? $this->repository->favorites($user->getId(), $kind) : [],
             'templates' => $kind !== 'notiz' && $this->settings->bool('site_templates', true) ? $this->monteur->templates($user->getId(), $kind) : null,
             'units' => self::UNITS,

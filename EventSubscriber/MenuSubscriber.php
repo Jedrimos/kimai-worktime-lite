@@ -85,7 +85,10 @@ final class MenuSubscriber implements EventSubscriberInterface
             $biz->addChild(new MenuItemModel('wtl_business_income', 'Einnahmen', 'wtl_business_list', ['type' => 'income'], 'fas fa-arrow-down'));
             $biz->addChild(new MenuItemModel('wtl_business_expense', 'Ausgaben', 'wtl_business_list', ['type' => 'expense'], 'fas fa-receipt'));
             $biz->addChild(new MenuItemModel('wtl_business_trip', 'Fahrten', 'wtl_business_list', ['type' => 'trip'], 'fas fa-car'));
-            $biz->setChildRoutes(['wtl_business', 'wtl_business_list']);
+            if ($this->settings->bool('site_offer', true)) {
+                $biz->addChild(new MenuItemModel('wtl_offer_prices', 'Preisliste', 'wtl_offer_prices', [], 'fas fa-tags'));
+            }
+            $biz->setChildRoutes(['wtl_business', 'wtl_business_list', 'wtl_offer_prices', 'wtl_offer_new']);
             $root->addChild($biz);
             $tmp = [];
             foreach ($children as $child) {

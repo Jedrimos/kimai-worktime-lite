@@ -1,0 +1,84 @@
+{% extends '@WorkTimeLite/_base.html.twig' %}
+{% block page_title %}Angebot · {{ project.name }}{% endblock %}
+{% block wtl %}
+<style>
+    .wtl-off-row { display: grid; grid-template-columns: 4.2rem 3.6rem 1fr 5.5rem 2rem; gap: .35rem; align-items: center; margin-bottom: .4rem; }
+    .wtl-off-row .tot { grid-column: 3 / 5; text-align: right; font-size: .8rem; color: var(--tblr-secondary); margin-top: -.3rem; }
+    @media (max-width: 575px) { .wtl-off-row { grid-template-columns: 3.6rem 3rem 1fr 4.6rem 1.6rem; } }
+</style>
+<div class="d-flex gap-2 mb-3 flex-wrap">
+    <a class="btn" href="{{ path('wtl_site_sheet', {sid: sheet.id}) }}"><i class="fas fa-chevron-left me-1"></i>Aufmaß</a>
+    <a class="btn ms-auto" href="{{ path('wtl_offer_prices') }}"><i class="fas fa-tags me-1"></i>Preisliste</a>
+</div>
+<form method="post" id="wtl-off">
+    <input type="hidden" name="_token" value="{{ csrf_token('wtl_offer') }}">
+    <div class="card mb-3"><div class="card-body">
+        <input name="title" class="form-control mb-2" value="{{ sheet.title ?: project.name }}" placeholder="Betreff">
+        <textarea name="intro" rows="2" class="form-control">{{ intro }}</textarea>
+    </div></div>
+    <div class="card mb-3"><div class="card-body">
+        <div class="wtl-off-row small text-secondary fw-bold"><span>Menge</span><span>Einh.</span><span>Position</span><span>€ / Einh.</span><span></span></div>
+        <div id="wtl-off-rows">
+        {% for r in rows %}
+            <div class="wtl-off-row">
+                <input name="qty[]" class="form-control form-control-sm" inputmode="decimal" value="{{ r.qty|number_format(r.qty == r.qty|round ? 0 : 2, ',', '') }}">
+                <input name="unit[]" class="form-control form-control-sm" value="{{ r.unit }}">
+                <input name="text[]" class="form-control form-control-sm" value="{{ r.text }}" list="wtl-off-list">
+                <input name="price[]" class="form-control form-control-sm {{ r.known ? '' : 'border-warning' }}" inputmode="decimal" value="{{ r.price is not null ? r.price|number_format(2, ',', '') : '' }}" placeholder="0,00">
+                <button type="button" class="btn btn-sm btn-ghost-danger p-0 wtl-off-del"><i class="fas fa-times"></i></button>
+                <div class="tot"></div>
+            </div>
+        {% endfor %}
+        </div>
+        <div class="d-flex gap-1 flex-wrap mt-2">
+            <button type="button" class="btn btn-sm" data-add='["1","Std.","Arbeitszeit Elektroinstallation"]'><i class="fas fa-plus me-1"></i>Arbeitszeit</button>
+            <button type="button" class="btn btn-sm" data-add='["1","psch.","Anfahrt"]'><i class="fas fa-plus me-1"></i>Anfahrt</button>
+            <button type="button" class="btn btn-sm" data-add='["1","Stk",""]'><i class="fas fa-plus me-1"></i>Zeile</button>
+        </div>
+        <datalist id="wtl-off-list">{% for p in prices %}<option value="{{ p.name }}" data-price="{{ p.price }}" data-unit="{{ p.unit }}">{% endfor %}</datalist>
+        <hr class="my-3">
+        <div class="d-flex justify-content-between"><span>Netto</span><b id="wtl-off-net">0,00 €</b></div>
+        <div class="d-flex justify-content-between" id="wtl-off-vat-row"><span>19 % USt.</span><b id="wtl-off-vat">0,00 €</b></div>
+        <div class="d-flex justify-content-between h3 mt-1"><span>Gesamt</span><b id="wtl-off-sum">0,00 €</b></div>
+    </div></div>
+    <div class="card mb-3"><div class="card-body">
+        <label class="form-check"><input type="checkbox" name="kleinunternehmer" value="1" class="form-check-input" id="wtl-off-small" {{ small ? 'checked' }}><span class="form-check-label">Kleinunternehmer (§ 19 UStG – keine Umsatzsteuer)</span></label>
+        <label class="form-check"><input type="checkbox" name="remember" value="1" class="form-check-input" checked><span class="form-check-label">Preise in die Preisliste übernehmen</span></label>
+        <div class="d-flex align-items-center gap-2 mt-2"><span>Gültig</span><input type="number" name="valid" value="{{ valid }}" min="1" class="form-control form-control-sm" style="width:5rem"><span>Tage</span></div>
+    </div></div>
+    <button class="btn btn-primary btn-lg w-100 wtl-desk-auto px-4"><i class="fas fa-file-pdf me-1"></i>Angebot erstellen</button>
+</form>
+{% if old|length > 0 %}
+    <div class="card mt-3"><div class="card-header"><h3 class="card-title">Bisherige Angebote</h3></div><div class="list-group list-group-flush">
+        {% for o in old %}<a class="list-group-item list-group-item-action d-flex" href="{{ path('wtl_offer_pdf', {id: o.id}) }}" target="_blank"><span class="flex-fill">{{ o.number }} · {{ o.offer_date|date('d.m.Y') }}</span><b>{{ o.total|number_format(2, ',', '.') }} €</b></a>{% endfor %}
+    </div></div>
+{% endif %}
+<script>
+(function () {
+    var box = document.getElementById('wtl-off-rows'), small = document.getElementById('wtl-off-small');
+    var list = {}; document.querySelectorAll('#wtl-off-list option').forEach(function (o) { list[o.value.toLowerCase()] = o.dataset; });
+    function n(v) { v = String(v || '').replace(/\s|€/g, ''); if (v.indexOf(',') >= 0) { v = v.replace(/\./g, '').replace(',', '.'); } return parseFloat(v) || 0; }
+    function f(v) { return v.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €'; }
+    function calc() {
+        var net = 0;
+        box.querySelectorAll('.wtl-off-row').forEach(function (r) { var t = n(r.querySelector('[name="qty[]"]').value) * n(r.querySelector('[name="price[]"]').value); net += t; r.querySelector('.tot').textContent = t ? '= ' + f(t) : ''; });
+        var vat = small.checked ? 0 : Math.round(net * 19) / 100;
+        document.getElementById('wtl-off-net').textContent = f(net); document.getElementById('wtl-off-vat').textContent = f(vat);
+        document.getElementById('wtl-off-vat-row').style.display = small.checked ? 'none' : ''; document.getElementById('wtl-off-sum').textContent = f(net + vat);
+    }
+    box.addEventListener('input', function (e) {
+        if (e.target.name === 'text[]') { var d = list[e.target.value.toLowerCase()], row = e.target.closest('.wtl-off-row'); if (d) { var p = row.querySelector('[name="price[]"]'); if (!p.value) { p.value = String(d.price).replace('.', ','); } if (d.unit) { row.querySelector('[name="unit[]"]').value = d.unit; } } }
+        calc();
+    });
+    box.addEventListener('click', function (e) { var b = e.target.closest('.wtl-off-del'); if (b) { b.closest('.wtl-off-row').remove(); calc(); } });
+    document.querySelectorAll('[data-add]').forEach(function (b) { b.addEventListener('click', function () {
+        var a = JSON.parse(b.dataset.add), tpl = box.querySelector('.wtl-off-row'), row;
+        if (tpl) { row = tpl.cloneNode(true); } else { row = document.createElement('div'); row.className = 'wtl-off-row'; row.innerHTML = '<input name="qty[]" class="form-control form-control-sm" inputmode="decimal"><input name="unit[]" class="form-control form-control-sm"><input name="text[]" class="form-control form-control-sm" list="wtl-off-list"><input name="price[]" class="form-control form-control-sm" inputmode="decimal" placeholder="0,00"><button type="button" class="btn btn-sm btn-ghost-danger p-0 wtl-off-del"><i class="fas fa-times"></i></button><div class="tot"></div>'; }
+        var inp = row.querySelectorAll('input'); inp[0].value = a[0]; inp[1].value = a[1]; inp[2].value = a[2]; inp[3].value = ''; inp[3].classList.remove('border-warning');
+        var d = list[a[2].toLowerCase()]; if (d) { inp[3].value = String(d.price).replace('.', ','); }
+        box.appendChild(row); (a[2] ? inp[3] : inp[2]).focus(); calc();
+    }); });
+    small.addEventListener('change', calc); calc();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends '@WorkTimeLite/_base.html.twig' %}
+{% block page_title %}Preisliste{% endblock %}
+{% block wtl %}
+{% set token = csrf_token('wtl_offer') %}
+<div class="mb-3"><a class="btn" href="javascript:history.back()"><i class="fas fa-chevron-left me-1"></i>Zurück</a></div>
+<form method="post" class="card mb-3"><div class="card-body d-flex gap-2 flex-wrap">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <input name="name" class="form-control flex-fill" style="min-width: 12rem" placeholder="Artikel / Leistung" required>
+    <input name="unit" class="form-control" style="width: 5rem" placeholder="Stk">
+    <input name="price" class="form-control" style="width: 7rem" inputmode="decimal" placeholder="€" required>
+    <button class="btn btn-primary"><i class="fas fa-plus"></i></button>
+</div></form>
+<div class="card"><div class="list-group list-group-flush">
+    {% for p in prices %}
+        <div class="list-group-item d-flex align-items-center gap-2">
+            <span class="flex-fill">{{ p.name }}</span><span class="text-secondary small">{{ p.unit }}</span><b>{{ p.price|number_format(2, ',', '.') }} €</b>
+            <form method="post"><input type="hidden" name="_token" value="{{ token }}"><button class="btn btn-sm btn-ghost-danger p-1" name="delete" value="{{ p.name }}"><i class="fas fa-times"></i></button></form>
+        </div>
+    {% else %}
+        <div class="card-body text-secondary">Noch leer – Preise landen hier automatisch, wenn du ein Angebot erstellst.</div>
+    {% endfor %}
+</div></div>
+{% endblock %}

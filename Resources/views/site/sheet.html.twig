@@ -10,7 +10,7 @@
 <div class="wtl-site">
 <div class="d-flex gap-2 mb-3 flex-wrap">
     <a class="btn" href="{{ path('wtl_site_project', {id: project.id, kind: kind}) }}"><i class="fas fa-chevron-left me-1"></i>{{ project.name }}</a>
-    {% if sheet %}<a class="btn btn-primary ms-auto" href="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a><a class="btn" href="#" data-wtl-share="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" data-wtl-name="{{ titles[kind] }} {{ project.name }} {{ sheet.sheet_date }}.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>{% endif %}
+    {% if sheet %}<a class="btn btn-primary ms-auto" href="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a><a class="btn" href="#" data-wtl-share="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" data-wtl-name="{{ titles[kind] }} {{ project.name }} {{ sheet.sheet_date }}.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>{% if canOffer|default(false) %}<a class="btn" href="{{ path('wtl_offer_new', {sid: sheet.id}) }}"><i class="fas fa-euro-sign me-1"></i>Angebot</a>{% endif %}{% endif %}
 </div>
 
 {% macro head_fields(kind, sheet, today, suppliers) %}
