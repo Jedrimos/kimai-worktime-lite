@@ -18,7 +18,7 @@
                     <a class="btn btn-primary" href="{{ path('wtl_site_circuits', {id: project.id}) }}"><i class="fas fa-pen me-1"></i>Bearbeiten</a>
                     {% if circuitCount > 0 %}
                         <a class="btn" href="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>Liste</a>
-                        <a class="btn" href="{{ path('wtl_site_labels_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-tags me-1"></i>Beschriftung</a>
+                        <a class="btn" href="{{ path('wtl_site_labels_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-tags me-1"></i>Beschriftung</a><a class="btn" href="#" data-wtl-share="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" data-wtl-name="Stromkreisliste {{ project.name }}.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>
                         <form method="post" action="{{ path('wtl_site_circuits_material', {id: project.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('wtl_site') }}"><button class="btn"><i class="fas fa-boxes me-1"></i>Stückliste → Material</button></form>
                     {% endif %}
                 </div>

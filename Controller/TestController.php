@@ -12,6 +12,7 @@ use KimaiPlugin\WorkTimeLiteBundle\Service\BusinessRepository;
 use KimaiPlugin\WorkTimeLiteBundle\Service\Electro;
 use KimaiPlugin\WorkTimeLiteBundle\Service\MonteurRepository;
 use KimaiPlugin\WorkTimeLiteBundle\Service\Settings;
+use KimaiPlugin\WorkTimeLiteBundle\Service\Trash;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,6 +39,7 @@ final class TestController extends AbstractController
         private readonly ProjectRepository $projectRepository,
         private readonly Settings $settings,
         private readonly HtmlToPdfConverter $pdfConverter,
+        private readonly Trash $trash,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     )
@@ -304,7 +306,7 @@ final class TestController extends AbstractController
         $user = $this->getUser();
         $test = $this->monteur->test($user->getId(), $tid) ?? throw $this->createNotFoundException();
         if ($this->isCsrfTokenValid('wtl_test', (string) $request->request->get('_token'))) {
-            $this->monteur->deleteTest($user->getId(), $tid);
+            $this->trash->delete($user->getId(), 'Prüfprotokoll gelöscht', [['kimai2_wtl_tests', ['id' => $tid]]]);
         }
 
         return $this->redirectToRoute('wtl_site_doku', ['id' => $test['project_id']]);

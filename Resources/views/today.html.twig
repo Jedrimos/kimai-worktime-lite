@@ -35,11 +35,14 @@
             <div class="wtl-hero-day">{{ wd[now|date('l')] }}</div>
             <div class="text-secondary">{{ now|format_date(pattern: 'd. MMMM yyyy', locale: 'de') }}</div>
         </div>
+        <div class="d-flex align-items-center gap-2">
+        <a href="{{ path('wtl_search') }}" class="btn btn-icon" title="Suchen"><i class="fas fa-search"></i></a>
         {% if ampel %}
             <a href="{{ path('user_contract') }}" class="badge badge-outline text-reset px-2 py-1" style="font-size:.85rem" title="Überstunden-Konto">
                 <span class="wtl-dot me-1" style="background: {{ ac[ampel.color] }}"></span>Konto {{ ampel.balance >= 0 ? '+' : '−' }}{{ (ampel.balance|abs)|duration }}
             </a>
         {% endif %}
+        </div>
     </div>
 
     {# Mitnehmen #}

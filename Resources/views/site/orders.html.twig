@@ -11,7 +11,7 @@
     {% else %}
         <a class="btn" href="{{ path('wtl_site_orders', {all: 1}) }}">Auch Geliefertes</a>
     {% endif %}
-    <a class="btn btn-primary ms-auto" href="{{ path('wtl_site_orders_pdf', all ? {all: 1} : {}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a>
+    <a class="btn btn-primary ms-auto" href="{{ path('wtl_site_orders_pdf', all ? {all: 1} : {}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a><a class="btn" href="#" data-wtl-share="{{ path('wtl_site_orders_pdf', all ? {all: 1} : {}) }}" data-wtl-name="Bestellliste.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>
 </div>
 {% if stockLow|length > 0 %}
     <div class="card mb-3 border-danger">
@@ -33,7 +33,7 @@
         <div class="list-group list-group-flush">
             {% for item in items %}
                 <div class="list-group-item py-2 d-flex gap-2 align-items-center">
-                    <div style="min-width:5.5rem" class="fw-bold">{{ m.qty(item) }}</div>
+                    <div style="min-width:5.5rem" class="fw-bold">{{ m.qty(item) }}{% if item.status == 'teilweise' and item.quantity is not null %}<div class="small text-warning fw-normal">noch {{ (item.quantity - item.delivered)|number_format(3, ',', '')|trim('0', 'right')|trim(',', 'right') }}</div>{% endif %}</div>
                     <div class="flex-fill">
                         <div>{{ item.text }}</div>
                         <div class="small text-secondary">
@@ -41,11 +41,12 @@
                             · {{ item.item_date|date('d.m.', false) }}{% if item.room %} · {{ item.room }}{% endif %}
                         </div>
                     </div>
+                    {{ m.delivered_form(item, token, 'orders') }}
                     <form method="post" action="{{ path('wtl_site_item_status', {id: item.id}) }}">
                         <input type="hidden" name="_token" value="{{ token }}">
                         <input type="hidden" name="back" value="orders">
                         {% if all %}<input type="hidden" name="all" value="1">{% endif %}
-                        {% set next = {offen: 'bestellt', bestellt: 'geliefert', geliefert: 'offen'} %}
+                        {% set next = {offen: 'bestellt', bestellt: 'geliefert', teilweise: 'geliefert', geliefert: 'offen'} %}
                         <input type="hidden" name="status" value="{{ next[item.status]|default('offen') }}">
                         <button class="btn btn-sm btn-ghost-secondary p-1" title="Weiter auf: {{ next[item.status]|default('offen') }}">{{ m.status_badge(item.status) }}</button>
                     </form>

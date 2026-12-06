@@ -8,6 +8,7 @@ use App\Repository\ProjectRepository;
 use App\Repository\Query\ProjectQuery;
 use KimaiPlugin\WorkTimeLiteBundle\EventSubscriber\UserPreferenceSubscriber;
 use KimaiPlugin\WorkTimeLiteBundle\Service\BusinessRepository;
+use KimaiPlugin\WorkTimeLiteBundle\Service\Trash;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -26,6 +27,7 @@ final class BusinessController extends AbstractController
     public function __construct(
         private readonly BusinessRepository $repo,
         private readonly ProjectRepository $projectRepository,
+        private readonly Trash $trash,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     )
@@ -251,10 +253,8 @@ final class BusinessController extends AbstractController
         $user = $this->guard();
         $e = $this->repo->find($user->getId(), $id) ?? throw $this->createNotFoundException();
         if ($this->isCsrfTokenValid('wtl_business', (string) $request->request->get('_token'))) {
-            if ($e['receipt']) {
-                @unlink($this->projectDir . '/var/data/wtl_receipts/' . $user->getId() . '/' . basename((string) $e['receipt']));
-            }
-            $this->repo->delete($user->getId(), $id);
+            $files = $e['receipt'] ? [$this->projectDir . '/var/data/wtl_receipts/' . $user->getId() . '/' . basename((string) $e['receipt'])] : [];
+            $this->trash->delete($user->getId(), '„' . mb_substr((string) $e['title'], 0, 40) . '“ gelöscht', [['kimai2_wtl_biz_entries', ['id' => $id]]], $files);
         }
 
         return $this->redirectToRoute('wtl_business_list', ['type' => $e['type'], 'year' => substr((string) $e['entry_date'], 0, 4)]);

@@ -13,6 +13,7 @@ use App\Configuration\SystemConfiguration;
 use KimaiPlugin\WorkTimeLiteBundle\Service\AccountSummary;
 use KimaiPlugin\WorkTimeLiteBundle\Service\MonteurRepository;
 use KimaiPlugin\WorkTimeLiteBundle\Service\Settings;
+use KimaiPlugin\WorkTimeLiteBundle\Service\Trash;
 use KimaiPlugin\WorkTimeLiteBundle\Service\SiteRepository;
 use KimaiPlugin\WorkTimeLiteBundle\Service\UserWorkSettings;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,6 +39,7 @@ final class TodayController extends AbstractController
         private readonly MonteurRepository $monteur,
         private readonly AccountSummary $accountSummary,
         private readonly SystemConfiguration $systemConfiguration,
+        private readonly Trash $trash,
     )
     {
     }
@@ -232,7 +234,7 @@ final class TodayController extends AbstractController
             } elseif ($action === 'toggle') {
                 $this->monteur->togglePack($user->getId(), $id);
             } elseif ($action === 'delete') {
-                $this->monteur->deletePack($user->getId(), $id);
+                $this->trash->delete($user->getId(), 'Mitnehmen-Punkt gelöscht', [['kimai2_wtl_packlist', ['id' => $id]]]);
             }
         }
 

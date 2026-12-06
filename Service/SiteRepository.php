@@ -15,7 +15,7 @@ final class SiteRepository
     public const TODOS = 'kimai2_wtl_site_todos';
     public const PHOTOS = 'kimai2_wtl_site_photos';
     public const KINDS = ['aufmass', 'material', 'notiz'];
-    public const STATUS = ['offen', 'bestellt', 'geliefert'];
+    public const STATUS = ['offen', 'bestellt', 'teilweise', 'geliefert'];
 
     private bool $ready = false;
 
@@ -78,6 +78,9 @@ final class SiteRepository
             INDEX wtl_photo_user_project (user_id, project_id),
             PRIMARY KEY(id)
         ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci ENGINE = InnoDB');
+        if (\count($this->connection->fetchFirstColumn('SHOW COLUMNS FROM ' . self::TABLE . " LIKE 'delivered'")) === 0) {
+            $this->connection->executeStatement('ALTER TABLE ' . self::TABLE . ' ADD delivered DECIMAL(12,3) DEFAULT NULL');
+        }
         if (\count($this->connection->fetchFirstColumn('SHOW COLUMNS FROM ' . self::PHOTOS . " LIKE 'kind'")) === 0) {
             $this->connection->executeStatement('ALTER TABLE ' . self::PHOTOS . " ADD kind VARCHAR(20) NOT NULL DEFAULT 'foto', ADD meter_no VARCHAR(60) DEFAULT NULL, ADD reading VARCHAR(60) DEFAULT NULL");
         }
@@ -218,7 +221,13 @@ final class SiteRepository
         if (!\in_array($status, self::STATUS, true)) {
             return;
         }
-        $this->connection->update(self::TABLE, ['status' => $status, 'updated_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s')], ['id' => $id, 'user_id' => $userId, 'kind' => 'material']);
+        $extra = [];
+        if ($status === 'geliefert') {
+            $this->connection->executeStatement('UPDATE ' . self::TABLE . ' SET delivered = quantity WHERE id = ? AND user_id = ?', [$id, $userId]);
+        } elseif ($status === 'offen' || $status === 'bestellt') {
+            $extra['delivered'] = null;
+        }
+        $this->connection->update(self::TABLE, ['status' => $status, 'updated_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s')] + $extra, ['id' => $id, 'user_id' => $userId, 'kind' => 'material']);
     }
 
     /**
@@ -396,5 +405,18 @@ final class SiteRepository
         }
 
         return $out;
+    }
+
+    /** Teillieferung: gelieferte Menge setzen, Status passt sich an */
+    public function setDelivered(int $userId, int $id, ?float $delivered): void
+    {
+        $this->ensureTable();
+        $item = $this->find($userId, $id);
+        if ($item === null || $item['kind'] !== 'material') {
+            return;
+        }
+        $qty = $item['quantity'] !== null ? (float) $item['quantity'] : null;
+        $status = $delivered === null || $delivered <= 0 ? 'bestellt' : ($qty !== null && $delivered >= $qty ? 'geliefert' : 'teilweise');
+        $this->connection->update(self::TABLE, ['delivered' => $delivered, 'status' => $status, 'updated_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s')], ['id' => $id, 'user_id' => $userId]);
     }
 }

@@ -51,7 +51,7 @@
                         <div class="col-4"><input type="text" name="length" class="form-control form-control-sm" inputmode="decimal" value="{{ r.length }}" placeholder="Länge m"></div>
                         <div class="col-8"><button class="btn btn-sm btn-primary w-100">Speichern</button></div>
                     </form>
-                    <form method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'delete'}) }}" onsubmit="return confirm('Stromkreis löschen?')" class="text-end mt-1">
+                    <form method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'delete'}) }}" class="text-end mt-1">
                         <input type="hidden" name="_token" value="{{ token }}">
                         <button class="btn btn-sm btn-ghost-danger"><i class="fas fa-trash me-1"></i>Löschen</button>
                     </form>

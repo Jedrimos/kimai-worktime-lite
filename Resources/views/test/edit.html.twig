@@ -6,7 +6,7 @@
 <div class="d-flex gap-2 mb-3 flex-wrap">
     <a class="btn" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>Doku</a>
     {% if test %}
-        <a class="btn ms-auto" href="{{ path('wtl_test_pdf', {tid: test.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a>
+        <a class="btn ms-auto" href="{{ path('wtl_test_pdf', {tid: test.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a><a class="btn" href="#" data-wtl-share="{{ path('wtl_test_pdf', {tid: test.id}) }}" data-wtl-name="Prüfprotokoll {{ project.name }}.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>
         <a class="btn" href="{{ path('wtl_test_new', {id: project.id, from: test.id}) }}" title="Wiederholungsprüfung mit denselben Stromkreisen"><i class="fas fa-redo me-1"></i>Wiederholung</a>
     {% endif %}
 </div>
@@ -55,7 +55,7 @@
 </div>
 </form>
 {% if test %}
-<form method="post" action="{{ path('wtl_test_delete', {tid: test.id}) }}" onsubmit="return confirm('Prüfprotokoll löschen?')" class="text-end mt-2">
+<form method="post" action="{{ path('wtl_test_delete', {tid: test.id}) }}" class="text-end mt-2">
     <input type="hidden" name="_token" value="{{ csrf_token('wtl_test') }}"><button class="btn btn-sm btn-ghost-danger"><i class="fas fa-trash me-1"></i>Protokoll löschen</button>
 </form>
 {% endif %}

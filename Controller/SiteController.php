@@ -11,6 +11,7 @@ use App\Repository\TimesheetRepository;
 use App\Repository\Query\ProjectQuery;
 use KimaiPlugin\WorkTimeLiteBundle\Service\MonteurRepository;
 use KimaiPlugin\WorkTimeLiteBundle\Service\Settings;
+use KimaiPlugin\WorkTimeLiteBundle\Service\Trash;
 use KimaiPlugin\WorkTimeLiteBundle\Service\SiteRepository;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -38,6 +39,7 @@ final class SiteController extends AbstractController
         private readonly Settings $settings,
         private readonly TimesheetRepository $timesheetRepository,
         private readonly MonteurRepository $monteur,
+        private readonly Trash $trash,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     )
@@ -284,7 +286,7 @@ final class SiteController extends AbstractController
         $user = $this->getUser();
         $sheet = $this->repository->findSheet($user->getId(), $sid) ?? throw $this->createNotFoundException();
         if ($this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
-            $this->repository->deleteSheet($user->getId(), $sid);
+            $this->trash->delete($user->getId(), self::SHEET_TITLES[$sheet['kind']] . ($sheet['title'] ? ' „' . $sheet['title'] . '“' : '') . ' gelöscht', [['kimai2_wtl_site_items', ['sheet_id' => $sid]], ['kimai2_wtl_site_sheets', ['id' => $sid]]]);
         }
 
         return $this->redirectToRoute('wtl_site_project', ['id' => $sheet['project_id'], 'kind' => $sheet['kind']]);
@@ -520,7 +522,7 @@ final class SiteController extends AbstractController
         $user = $this->getUser();
         $todo = $this->repository->findTodo($user->getId(), $tid) ?? throw $this->createNotFoundException();
         if ($this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
-            $action === 'delete' ? $this->repository->deleteTodo($user->getId(), $tid) : $this->repository->toggleTodo($user->getId(), $tid);
+            $action === 'delete' ? $this->trash->delete($user->getId(), 'Punkt „' . mb_substr((string) $todo['text'], 0, 40) . '“ gelöscht', [['kimai2_wtl_site_todos', ['id' => $tid]]]) : $this->repository->toggleTodo($user->getId(), $tid);
         }
 
         return $this->redirect($this->safeBack($request, $this->generateUrl('wtl_site_project', ['id' => $todo['project_id']])));
@@ -594,7 +596,7 @@ final class SiteController extends AbstractController
         $user = $this->getUser();
         $pid = $this->monteur->circuitProject($user->getId(), $cid) ?? throw $this->createNotFoundException();
         if ($this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
-            $action === 'delete' ? $this->monteur->deleteCircuit($user->getId(), $cid) : $this->monteur->updateCircuit($user->getId(), $cid, $this->circuitData($request));
+            $action === 'delete' ? $this->trash->delete($user->getId(), 'Stromkreis gelöscht', [['kimai2_wtl_circuits', ['id' => $cid]]]) : $this->monteur->updateCircuit($user->getId(), $cid, $this->circuitData($request));
         }
 
         return $this->redirectToRoute('wtl_site_circuits', ['id' => $pid]);
@@ -767,8 +769,7 @@ final class SiteController extends AbstractController
         $photo = $this->repository->findPhoto($user->getId(), $pid) ?? throw $this->createNotFoundException();
         if ($this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
             if ($action === 'delete') {
-                @unlink($this->photoDir($user->getId()) . '/' . basename((string) $photo['filename']));
-                $this->repository->deletePhoto($user->getId(), $pid);
+                $this->trash->delete($user->getId(), 'Foto gelöscht', [['kimai2_wtl_site_photos', ['id' => $pid]]], [$this->photoDir($user->getId()) . '/' . basename((string) $photo['filename'])]);
             } else {
                 $c = mb_substr(trim((string) $request->request->get('comment')), 0, 500);
                 $this->repository->updatePhotoComment($user->getId(), $pid, $c !== '' ? $c : null);
@@ -798,7 +799,20 @@ final class SiteController extends AbstractController
         $user = $this->getUser();
         $item = $this->repository->find($user->getId(), $id);
         if ($item !== null && $this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
-            $this->repository->delete($user->getId(), $id);
+            $this->trash->delete($user->getId(), '„' . mb_substr((string) $item['text'], 0, 40) . '“ gelöscht', [['kimai2_wtl_site_items', ['id' => $id]]]);
+        }
+
+        return $this->back($request, $item);
+    }
+
+    #[Route(path: '/item/{id}/delivered', name: 'wtl_site_item_delivered', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function delivered(Request $request, int $id): Response
+    {
+        $user = $this->getUser();
+        $item = $this->repository->find($user->getId(), $id);
+        if ($item !== null && $this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
+            $v = trim(str_replace(',', '.', (string) $request->request->get('delivered')));
+            $this->repository->setDelivered($user->getId(), $id, is_numeric($v) ? (float) $v : null);
         }
 
         return $this->back($request, $item);

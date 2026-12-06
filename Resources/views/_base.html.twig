@@ -27,4 +27,35 @@
 <div class="wtl-page wtl-{{ wtl_width|default('normal') }}">
     {% block wtl %}{% endblock %}
 </div>
+<script>
+/* Teilen: PDF holen und übers Handy-Teilen-Menü schicken (WhatsApp, Mail …); sonst einfach öffnen */
+document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-wtl-share]');
+    if (!b) { return; }
+    e.preventDefault();
+    var url = b.dataset.wtlShare, name = b.dataset.wtlName || 'Dokument.pdf', formId = b.dataset.wtlShareForm;
+    var req = formId ? fetch(document.getElementById(formId).action || location.href, { method: 'POST', body: new FormData(document.getElementById(formId)), credentials: 'same-origin' }) : fetch(url, { credentials: 'same-origin' });
+    b.classList.add('disabled');
+    req.then(function (r) { return r.blob(); }).then(function (blob) {
+        b.classList.remove('disabled');
+        var file = new File([blob], name.replace(/[\\/:*?"<>|]/g, ''), { type: blob.type || 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            return navigator.share({ files: [file], title: name });
+        }
+        window.open(URL.createObjectURL(blob), '_blank');
+    }).catch(function (err) { b.classList.remove('disabled'); if (!err || err.name !== 'AbortError') { if (url) { window.open(url, '_blank'); } } });
+});
+</script>
+{% set u = app.request.hasSession ? app.request.session.get('wtl_undo') : null %}
+{% if u and u.t > ('now'|date('U')) - 10 %}
+    <div id="wtl-undo" style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));z-index:1080;max-width:94vw"
+         class="d-flex align-items-center gap-3 px-3 py-2 rounded shadow bg-dark text-white">
+        <span>{{ u.label }}</span>
+        <form method="post" action="{{ path('wtl_undo', {id: u.id}) }}" class="m-0">
+            <input type="hidden" name="_token" value="{{ csrf_token('wtl_undo') }}"><input type="hidden" name="back" value="{{ app.request.requestUri }}">
+            <button class="btn btn-sm" style="background:#03a9f4;color:#fff;border:0">Rückgängig</button>
+        </form>
+    </div>
+    <script>window.setTimeout(function () { var t = document.getElementById('wtl-undo'); if (t) { t.style.transition = 'opacity .4s'; t.style.opacity = '0'; window.setTimeout(function () { t.remove(); }, 400); } }, 8000);</script>
+{% endif %}
 {% endblock %}

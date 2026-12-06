@@ -10,7 +10,7 @@
 <div class="wtl-site">
 <div class="d-flex gap-2 mb-3 flex-wrap">
     <a class="btn" href="{{ path('wtl_site_project', {id: project.id, kind: kind}) }}"><i class="fas fa-chevron-left me-1"></i>{{ project.name }}</a>
-    {% if sheet %}<a class="btn btn-primary ms-auto" href="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a>{% endif %}
+    {% if sheet %}<a class="btn btn-primary ms-auto" href="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a><a class="btn" href="#" data-wtl-share="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" data-wtl-name="{{ titles[kind] }} {{ project.name }} {{ sheet.sheet_date }}.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>{% endif %}
 </div>
 
 {% macro head_fields(kind, sheet, today, suppliers) %}
@@ -119,14 +119,15 @@
                         {% if item.room %}<div class="small text-secondary">{{ item.room }}</div>{% endif %}
                     </div>
                     {% if kind == 'material' %}
+                        {{ m.delivered_form(item, token, null) }}
                         <form method="post" action="{{ path('wtl_site_item_status', {id: item.id}) }}">
                             <input type="hidden" name="_token" value="{{ token }}">
-                            {% set next = {offen: 'bestellt', bestellt: 'geliefert', geliefert: 'offen'} %}
+                            {% set next = {offen: 'bestellt', bestellt: 'geliefert', teilweise: 'geliefert', geliefert: 'offen'} %}
                             <input type="hidden" name="status" value="{{ next[item.status]|default('offen') }}">
                             <button class="btn btn-sm btn-ghost-secondary p-1" title="Weiter auf: {{ next[item.status]|default('offen') }}">{{ m.status_badge(item.status) }}</button>
                         </form>
                     {% endif %}
-                    <form method="post" action="{{ path('wtl_site_item_delete', {id: item.id}) }}" onsubmit="return confirm('Position löschen?')">
+                    <form method="post" action="{{ path('wtl_site_item_delete', {id: item.id}) }}">
                         <input type="hidden" name="_token" value="{{ token }}">
                         <button class="btn btn-sm btn-ghost-danger p-1" title="Löschen"><i class="fas fa-trash"></i></button>
                     </form>
@@ -153,7 +154,7 @@
         <button class="btn btn-sm"><i class="fas fa-copy me-1"></i>Vorlage</button>
     </form>
     {% endif %}
-    <form method="post" action="{{ path('wtl_site_sheet_delete', {sid: sheet.id}) }}" onsubmit="return confirm('Ganzen Zettel mit allen Positionen löschen?')" class="text-end mb-3">
+    <form method="post" action="{{ path('wtl_site_sheet_delete', {sid: sheet.id}) }}" class="text-end mb-3">
         <input type="hidden" name="_token" value="{{ token }}">
         <button class="btn btn-ghost-danger btn-sm"><i class="fas fa-trash me-1"></i>Zettel löschen</button>
     </form>

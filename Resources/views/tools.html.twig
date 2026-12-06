@@ -42,7 +42,7 @@
                     </select>
                     <button class="btn btn-sm">OK</button>
                 </form>
-                <form method="post" class="text-end mt-1" onsubmit="return confirm('Werkzeug löschen?')">
+                <form method="post" class="text-end mt-1">
                     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ t.id }}">
                     <button class="btn btn-sm btn-ghost-danger"><i class="fas fa-trash"></i></button>
                 </form>

@@ -53,7 +53,7 @@
                         </div>
                         {% if e.receipt %}<a href="{{ path('wtl_business_receipt', {id: e.id}) }}" target="_blank" class="btn btn-sm btn-ghost-secondary p-1" title="Beleg"><i class="fas fa-paperclip"></i></a>{% endif %}
                         <div class="fw-bold text-nowrap">{{ type == 'trip' ? e.km|number_format(1, ',', '.') ~ ' km' : e.amount|number_format(2, ',', '.') ~ ' €' }}</div>
-                        <form method="post" action="{{ path('wtl_business_delete', {id: e.id}) }}" onsubmit="return confirm('Eintrag löschen?')"><input type="hidden" name="_token" value="{{ token }}"><button class="btn btn-sm btn-ghost-danger p-1"><i class="fas fa-trash"></i></button></form>
+                        <form method="post" action="{{ path('wtl_business_delete', {id: e.id}) }}"><input type="hidden" name="_token" value="{{ token }}"><button class="btn btn-sm btn-ghost-danger p-1"><i class="fas fa-trash"></i></button></form>
                     </div>
                 {% else %}
                     <div class="list-group-item text-secondary">Noch nichts in {{ year }}.</div>

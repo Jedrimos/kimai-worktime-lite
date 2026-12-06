@@ -9,6 +9,7 @@ use App\Repository\Query\ProjectQuery;
 use App\Repository\TimesheetRepository;
 use KimaiPlugin\WorkTimeLiteBundle\Service\MonteurRepository;
 use KimaiPlugin\WorkTimeLiteBundle\Service\Settings;
+use KimaiPlugin\WorkTimeLiteBundle\Service\Trash;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -27,6 +28,7 @@ final class ToolboxController extends AbstractController
         private readonly Settings $settings,
         private readonly ProjectRepository $projectRepository,
         private readonly TimesheetRepository $timesheetRepository,
+        private readonly Trash $trash,
     )
     {
     }
@@ -85,7 +87,7 @@ final class ToolboxController extends AbstractController
                     $this->monteur->moveTool($user->getId(), $id, $where !== '' ? $where : null, null);
                 }
             } elseif ($action === 'delete') {
-                $this->monteur->deleteTool($user->getId(), $id);
+                $this->trash->delete($user->getId(), 'Werkzeug gelöscht', [['kimai2_wtl_tools', ['id' => $id]]]);
             }
 
             return $this->redirectToRoute('wtl_tools');
@@ -129,7 +131,7 @@ final class ToolboxController extends AbstractController
             } elseif ($action === 'toggle') {
                 $this->monteur->toggleStock($user->getId(), $id);
             } elseif ($action === 'delete') {
-                $this->monteur->deleteStock($user->getId(), $id);
+                $this->trash->delete($user->getId(), 'Artikel gelöscht', [['kimai2_wtl_stock', ['id' => $id]]]);
             }
             $back = (string) $request->request->get('back');
 

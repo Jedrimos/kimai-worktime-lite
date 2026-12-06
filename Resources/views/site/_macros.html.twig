@@ -1,2 +1,6 @@
 {% macro qty(item) %}{% if item.quantity is not null %}{{ item.quantity|number_format(3, ',', '.')|trim('0', 'right')|trim(',', 'right') }}{% if item.unit %} {{ item.unit }}{% endif %}{% endif %}{% endmacro %}
-{% macro status_badge(status) %}{% set c = {offen: 'bg-orange-lt', bestellt: 'bg-blue-lt', geliefert: 'bg-green-lt'} %}<span class="badge {{ c[status]|default('') }}">{{ status|capitalize }}</span>{% endmacro %}
+{% macro status_badge(status) %}{% set c = {offen: 'bg-orange-lt', bestellt: 'bg-blue-lt', teilweise: 'bg-yellow-lt', geliefert: 'bg-green-lt'} %}<span class="badge {{ c[status]|default('') }}">{{ status|capitalize }}</span>{% endmacro %}
+{% macro delivered_form(item, token, back) %}{% if item.status in ['bestellt', 'teilweise'] %}<form method="post" action="{{ path('wtl_site_item_delivered', {id: item.id}) }}" class="d-flex align-items-center gap-1 m-0" title="Teillieferung: wie viel ist schon da?">
+<input type="hidden" name="_token" value="{{ token }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+<span class="small text-secondary">da:</span><input type="text" name="delivered" inputmode="decimal" class="form-control form-control-sm" style="width:3.6rem" value="{{ item.delivered is not null ? item.delivered|number_format(3, ',', '')|trim('0', 'right')|trim(',', 'right') : '' }}" onchange="this.form.submit()">
+</form>{% endif %}{% endmacro %}

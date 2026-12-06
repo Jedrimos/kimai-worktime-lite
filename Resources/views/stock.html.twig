@@ -16,7 +16,7 @@
                     <button class="btn w-100 justify-content-start {{ it.low ? 'btn-danger' : '' }}" style="text-align:left">
                         <i class="fas {{ it.low ? 'fa-exclamation-circle' : 'fa-check-circle text-success' }} me-2"></i>{{ it.text }}{% if it.low %}<span class="ms-auto small">knapp</span>{% endif %}
                     </button></form>
-                <form method="post" onsubmit="return confirm('Artikel löschen?')"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ it.id }}">
+                <form method="post"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ it.id }}">
                     <button class="btn btn-sm btn-ghost-danger p-1"><i class="fas fa-times"></i></button></form>
             </div>
         {% else %}

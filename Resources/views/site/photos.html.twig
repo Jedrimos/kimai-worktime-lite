@@ -41,7 +41,7 @@
                         <input type="hidden" name="_token" value="{{ token }}">
                         <input type="text" name="comment" class="form-control form-control-sm mt-1" value="{{ photo.comment }}" placeholder="Kommentar" onchange="this.form.submit()">
                     </form>
-                    <form method="post" action="{{ path('wtl_site_photo_action', {pid: photo.id, action: 'delete'}) }}" onsubmit="return confirm('Foto löschen?')" class="text-end mt-1">
+                    <form method="post" action="{{ path('wtl_site_photo_action', {pid: photo.id, action: 'delete'}) }}" class="text-end mt-1">
                         <input type="hidden" name="_token" value="{{ token }}">
                         <button class="btn btn-sm btn-ghost-danger p-1"><i class="fas fa-trash"></i></button>
                     </form>

@@ -4,7 +4,7 @@
 {% block wtl %}
 <div class="d-flex gap-2 mb-2">
     <a class="btn" href="{{ path('wtl_people', {period: period, date: from|date('Y-m-d')}) }}"><i class="fas fa-chevron-left me-1"></i>Alle</a>
-    <a class="btn btn-primary ms-auto" href="{{ path('wtl_person_pdf', {name: name, period: period, date: from|date('Y-m-d')}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF fürs Berichtsheft</a>
+    <a class="btn btn-primary ms-auto" href="{{ path('wtl_person_pdf', {name: name, period: period, date: from|date('Y-m-d')}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF fürs Berichtsheft</a><a class="btn" href="#" data-wtl-share="{{ path('wtl_person_pdf', {name: name, period: period, date: from|date('Y-m-d')}) }}" data-wtl-name="Einsätze {{ name }}.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>
 </div>
 {% include '@WorkTimeLite/people/_period.html.twig' with {route: 'wtl_person', extra: {name: name}, period: period, from: from} only %}
 <div class="text-secondary small mb-2">{{ dayCount }} Tage zusammen · {{ total|duration }} h</div>
