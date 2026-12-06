@@ -34,6 +34,7 @@ final class TestController extends AbstractController
     public const KINDS = ['erst' => 'Erstprüfung', 'wiederholung' => 'Wiederholungsprüfung', 'aenderung' => 'Prüfung nach Änderung'];
 
     public function __construct(
+        private readonly \KimaiPlugin\WorkTimeLiteBundle\Service\BoardRepository $boards,
         private readonly MonteurRepository $monteur,
         private readonly BusinessRepository $kv,
         private readonly ProjectRepository $projectRepository,
@@ -150,6 +151,7 @@ final class TestController extends AbstractController
             'qrToken' => $this->monteur->qrToken($user->getId(), $id),
             'useZip' => $this->settings->bool('site_zip', true),
             'useMaint' => $this->settings->bool('site_maint', true),
+            'boards' => $this->boards->forProject($user->getId(), $id),
         ]);
     }
 

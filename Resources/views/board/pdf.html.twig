@@ -1,0 +1,37 @@
+<html><head><style>
+    body { font-family: dejavusans, sans-serif; font-size: 8.5pt; color: #222; }
+    h1 { font-size: 14pt; margin: 0; color: #0288c7; }
+    .dev { border: 0.3mm solid #889; text-align: center; font-size: 6.5pt; height: 20mm; vertical-align: middle; padding: 0.5mm; }
+    .fi { background: #e3f4fd; border-color: #03a9f4; } .empty { border-style: dashed; color: #bbb; } .res { background: #eee; color: #777; }
+    .L1 { border-top: 1.5mm solid #8d5524; } .L2 { border-top: 1.5mm solid #222; } .L3 { border-top: 1.5mm solid #999; } .P3 { border-top: 1.5mm solid #03a9f4; }
+    table.t { border-collapse: collapse; width: 100%; } table.t th { background: #e6f5fd; text-align: left; padding: 1.2mm; border-bottom: 0.3mm solid #03a9f4; }
+    table.t td { padding: 1.2mm; border-bottom: 0.2mm solid #ddd; }
+</style></head><body>
+<table width="100%"><tr><td><h1>Verteilerplan {{ b.name }}</h1><div>{{ project.name }}{% if project.customer.name != project.name %} · {{ project.customer.name }}{% endif %}</div></td>
+<td style="text-align: right; vertical-align: top">{{ employer|nl2br }}<br>Stand {{ b.updated_at|date('d.m.Y') }}</td></tr></table>
+{% for g in plan.groups|default([]) %}
+    <table style="border-collapse: separate; border-spacing: 0.6mm; margin-top: 3mm"><tr>
+        <td class="dev fi" colspan="{{ g.fi.pole == 4 ? 2 : 1 }}" style="width: {{ g.fi.pole == 4 ? 26 : 13 }}mm"><b>Q{{ loop.index }}</b><br>FI {{ g.fi.bem }}A<br>{{ g.fi.ma }}mA Typ {{ g.fi.typ }}<br>{{ g.fi.pole }}P</td>
+        {% for x in g.items %}
+            <td class="dev {{ x.reserve ? 'res' : (x.ph == '3P' ? 'P3' : x.ph) }}" style="width: {{ x.te * 13 }}mm"><b>{{ x.pos }}</b><br>{{ x.reserve ? 'Reserve' : x.dev }}<br>{{ x.ph != '—' ? x.ph }}<br>{{ x.text|slice(0, 18) }}</td>
+        {% endfor %}
+        {% if g.max > g.te %}{% for i in 1..(g.max - g.te) %}<td class="dev empty" style="width: 13mm">frei</td>{% endfor %}{% endif %}
+    </tr></table>
+{% endfor %}
+{% if plan.fils|default([])|length > 0 %}
+    <table style="border-collapse: separate; border-spacing: 0.6mm; margin-top: 3mm"><tr>
+        {% for s in plan.fils %}<td class="dev fi" style="width: 26mm"><b>{{ s.pos }}</b><br>{{ s.dev }}<br>{{ s.text|slice(0, 22) }}</td>{% endfor %}
+    </tr></table>
+{% endif %}
+<table class="t" style="margin-top: 5mm">
+    <tr><th style="width: 16mm">Pos.</th><th style="width: 26mm">Schutzorgan</th><th style="width: 10mm">Phase</th><th>Stromkreis</th><th style="width: 34mm">Leitung</th><th style="width: 14mm">Länge</th></tr>
+    {% for r in plan.rows|default([]) %}<tr><td><b>{{ r.pos }}</b></td><td>{{ r.device }}</td><td>{{ r.ph }}</td><td>{{ r.text }}</td><td>{{ r.cable }}</td><td>{{ r.length ? r.length ~ ' m' }}</td></tr>{% endfor %}
+</table>
+{% if plan.bom|default([])|length > 0 %}
+<pagebreak />
+<h1>Stückliste {{ b.name }}</h1>
+<table class="t" style="margin-top: 3mm; width: 60%">
+    {% for i in plan.bom %}<tr><td style="width: 14mm"><b>{{ i.qty }}×</b></td><td>{{ i.label }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+</body></html>

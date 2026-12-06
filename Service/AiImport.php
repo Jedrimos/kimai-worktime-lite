@@ -20,6 +20,53 @@ final class AiImport
     }
 
     /**
+     * Kabelliste (z. B. handschriftlicher Block vom Rohbau) für den Verteilerplaner.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function cables(string $jpegBase64): array
+    {
+        $prompt = "Das Foto zeigt eine Kabelliste eines Elektrikers für einen Verteiler (oft handschriftlich).\n"
+            . "Antworte NUR mit einem JSON-Array, Format:\n"
+            . '[{"text": "Steckdosen Küche", "room": "Küche", "floor": "EG", "typ": "NYM-J", "adern": 3, "qs": "1.5", "length": 18}]' . "\n"
+            . "Regeln: text = Stromkreis/Verbraucher; room/floor nur wenn erkennbar, sonst null; typ Standard NYM-J; adern 3/5/7; qs als Text (1.5, 2.5, 4, 6, 10, 16); length in Metern oder null. Unlesbares weglassen.";
+        $list = $this->json($this->ask($jpegBase64, $prompt));
+        $out = [];
+        foreach ($list as $r) {
+            if (!\is_array($r) || trim((string) ($r['text'] ?? '')) === '') {
+                continue;
+            }
+            $qs = str_replace(',', '.', (string) ($r['qs'] ?? '1.5'));
+            $out[] = [
+                'text' => mb_substr(trim((string) $r['text']), 0, 120),
+                'room' => isset($r['room']) && $r['room'] !== null ? mb_substr((string) $r['room'], 0, 60) : '',
+                'floor' => isset($r['floor']) && $r['floor'] !== null ? mb_substr((string) $r['floor'], 0, 20) : '',
+                'typ' => mb_substr((string) ($r['typ'] ?? 'NYM-J'), 0, 20) ?: 'NYM-J',
+                'adern' => max(2, min(12, (int) ($r['adern'] ?? 3))),
+                'qs' => \in_array($qs, ['1.5', '2.5', '4', '6', '10', '16'], true) ? $qs : '1.5',
+                'length' => is_numeric($r['length'] ?? null) ? (float) $r['length'] : null,
+            ];
+        }
+
+        return \array_slice($out, 0, 80);
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    private function json(string $text): array
+    {
+        $a = strpos($text, '[');
+        $b = strrpos($text, ']');
+        if ($a === false || $b === false || $b < $a) {
+            return [];
+        }
+        $l = json_decode(substr($text, $a, $b - $a + 1), true);
+
+        return \is_array($l) ? $l : [];
+    }
+
+    /**
      * @return array<int, array{qty: ?float, unit: ?string, text: string, room: ?string}>
      */
     public function positions(string $jpegBase64, string $kind): array
@@ -29,6 +76,12 @@ final class AiImport
             . "Antworte NUR mit einem JSON-Array, ohne Text davor oder danach, Format:\n"
             . '[{"qty": 15, "unit": "m", "text": "NYM-J 3x1,5", "room": "Küche"}]' . "\n"
             . "Regeln: qty als Zahl oder null; unit kurz (Stk, m, VPE, Rolle, Std., psch.) oder null; text = Artikel/Leistung so wie geschrieben, Abkürzungen nicht erfinden; room nur wenn ein Raum/Ort dabei steht, sonst null. Unlesbares weglassen. Keine Preise.";
+
+        return self::parse($this->ask($jpegBase64, $prompt));
+    }
+
+    private function ask(string $jpegBase64, string $prompt): string
+    {
         $response = $this->client->request('POST', 'https://api.anthropic.com/v1/messages', [
             'headers' => [
                 'x-api-key' => trim($this->settings->string('ai_api_key')),
@@ -60,7 +113,7 @@ final class AiImport
             }
         }
 
-        return self::parse($text);
+        return $text;
     }
 
     /**

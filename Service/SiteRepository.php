@@ -287,6 +287,18 @@ final class SiteRepository
     }
 
     /**
+     * Räume, die auf dieser Baustelle schon verwendet wurden.
+     *
+     * @return array<int, string>
+     */
+    public function rooms(int $userId, int $projectId): array
+    {
+        $this->ensureTable();
+
+        return array_map('strval', $this->connection->fetchFirstColumn('SELECT DISTINCT room FROM ' . self::TABLE . " WHERE user_id = ? AND project_id = ? AND room IS NOT NULL AND room <> '' ORDER BY room", [$userId, $projectId]));
+    }
+
+    /**
      * @return array<int, string>
      */
     public function suppliers(int $userId): array

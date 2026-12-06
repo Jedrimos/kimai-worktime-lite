@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 final class Trash
 {
     private const TABLE = 'kimai2_wtl_trash';
-    private const ALLOWED = ['kimai2_wtl_site_items', 'kimai2_wtl_site_sheets', 'kimai2_wtl_site_todos', 'kimai2_wtl_site_photos', 'kimai2_wtl_circuits', 'kimai2_wtl_tools', 'kimai2_wtl_stock', 'kimai2_wtl_packlist', 'kimai2_wtl_biz_entries', 'kimai2_wtl_maint', 'kimai2_wtl_knowledge', 'kimai2_wtl_tests'];
+    private const ALLOWED = ['kimai2_wtl_site_items', 'kimai2_wtl_site_sheets', 'kimai2_wtl_site_todos', 'kimai2_wtl_site_photos', 'kimai2_wtl_circuits', 'kimai2_wtl_tools', 'kimai2_wtl_stock', 'kimai2_wtl_packlist', 'kimai2_wtl_biz_entries', 'kimai2_wtl_maint', 'kimai2_wtl_knowledge', 'kimai2_wtl_tests', 'kimai2_wtl_boards'];
     private bool $ready = false;
 
     public function __construct(private readonly Connection $db, private readonly RequestStack $requestStack)

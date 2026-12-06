@@ -60,7 +60,7 @@ final class MenuSubscriber implements EventSubscriberInterface
         } elseif ($this->settings->bool('site_calc', true)) {
             $site->addChild(new MenuItemModel('wtl_calc', 'Rechner', 'wtl_calc', [], 'fas fa-calculator'));
         }
-        $site->setChildRoutes(['wtl_calc', 'wtl_knowledge', 'wtl_knowledge_view', 'wtl_knowledge_edit', 'wtl_maint', 'wtl_site_qr', 'wtl_site_photo_draw', 'wtl_site_doku', 'wtl_test', 'wtl_test_new', 'wtl_report', 'wtl_report_day', 'wtl_report_setup', 'wtl_today', 'wtl_today_feierabend', 'wtl_tools', 'wtl_stock', 'wtl_site_circuits', 'wtl_site_todos', 'wtl_site_photos', 'wtl_site', 'wtl_site_orders', 'wtl_site_project', 'wtl_site_sheet', 'wtl_site_sheet_new']);
+        $site->setChildRoutes(['wtl_board', 'wtl_calc', 'wtl_knowledge', 'wtl_knowledge_view', 'wtl_knowledge_edit', 'wtl_maint', 'wtl_site_qr', 'wtl_site_photo_draw', 'wtl_site_doku', 'wtl_test', 'wtl_test_new', 'wtl_report', 'wtl_report_day', 'wtl_report_setup', 'wtl_today', 'wtl_today_feierabend', 'wtl_tools', 'wtl_stock', 'wtl_site_circuits', 'wtl_site_todos', 'wtl_site_photos', 'wtl_site', 'wtl_site_orders', 'wtl_site_project', 'wtl_site_sheet', 'wtl_site_sheet_new']);
         $root->addChild($site);
         $children = [];
         $inserted = false;

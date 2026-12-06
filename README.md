@@ -10,6 +10,7 @@ Monteur-App für [Kimai](https://www.kimai.org) (ab 2.73): Baustelle, Zeiten und
 - **Bestellliste** über alle Baustellen nach Großhändler, Status offen → bestellt → geliefert.
 - **Fotos** pro Baustelle (auch Zählerstand und Typenschild), landen im Baustellenbericht.
 - **Noch zu machen**: Restarbeiten pro Baustelle und gesamt.
+- **Verteilerplaner** (aus den Elektronikertools): Kabel → Sicherungen → FI → Belegungsplan mit TE-Grenze und Phasenverteilung, Stückliste, Beschriftung Q1F1, PDF, Übernahme in die Stromkreisliste.
 - **Stromkreisliste** pro Verteiler mit PDF.
 - **Werkzeug-Tracker** und **Bus-Lager** (knapp → Bestellliste).
 - **Mit wem**: Kollegen/Azubis beim Zeiteintrag antippen, Übersicht und PDF pro Person (z. B. fürs Berichtsheft).
