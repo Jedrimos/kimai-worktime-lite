@@ -50,10 +50,12 @@ final class MobileNavSubscriber implements EventSubscriberInterface
         $event->addContent(<<<HTML
 <style>
 @media (max-width: 991.98px) {
-    body.wtl-mobile { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+    /* iPhone: Abstand zu Statusleiste (oben) und Home-Leiste (unten), damit Knöpfe nicht in die Wisch-Gesten fallen */
+    body.wtl-mobile { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+    body.wtl-mobile aside.navbar, body.wtl-mobile header.navbar { padding-top: calc(env(safe-area-inset-top) + 6px) !important; }
     .wtl-bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; display: flex; align-items: stretch;
         background: var(--tblr-bg-surface, #fff); border-top: 1px solid var(--tblr-border-color, #e6e7e9);
-        padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -2px 10px rgba(0,0,0,.06); }
+        padding-bottom: max(env(safe-area-inset-bottom), 10px); box-shadow: 0 -2px 10px rgba(0,0,0,.06); }
     .wtl-bottom-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
         height: 62px; color: var(--tblr-secondary, #667382); text-decoration: none; font-size: .72rem; font-weight: 600; }
     .wtl-bottom-nav a i { font-size: 1.25rem; }
