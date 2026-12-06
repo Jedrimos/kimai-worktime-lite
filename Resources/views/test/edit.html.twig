@@ -1,0 +1,135 @@
+{% extends '@WorkTimeLite/_base.html.twig' %}
+{% block page_title %}Prüfprotokoll{% endblock %}
+{% block wtl %}
+<form method="post" action="{{ test ? path('wtl_test', {tid: test.id}) : path('wtl_test_create', {id: project.id}) }}" id="wtl-test" autocomplete="off">
+<input type="hidden" name="_token" value="{{ csrf_token('wtl_test') }}">
+<div class="d-flex gap-2 mb-3 flex-wrap">
+    <a class="btn" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>Doku</a>
+    {% if test %}
+        <a class="btn ms-auto" href="{{ path('wtl_test_pdf', {tid: test.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a>
+        <a class="btn" href="{{ path('wtl_test_new', {id: project.id, from: test.id}) }}" title="Wiederholungsprüfung mit denselben Stromkreisen"><i class="fas fa-redo me-1"></i>Wiederholung</a>
+    {% endif %}
+</div>
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row g-2">
+            <div class="col-6 col-lg-3"><label class="form-label">Prüfdatum</label><input type="date" name="date" class="form-control" value="{{ date }}"></div>
+            <div class="col-6 col-lg-3"><label class="form-label">Art</label><select name="kind" class="form-select">{% for k, l in kinds %}<option value="{{ k }}" {{ kind == k ? 'selected' }}>{{ l }}</option>{% endfor %}</select></div>
+            <div class="col-6 col-lg-3"><label class="form-label">Nächste Prüfung</label><input type="date" name="next" class="form-control" value="{{ next }}" id="wtl-next"></div>
+            <div class="col-6 col-lg-3 d-flex align-items-end gap-1">{% for y in [1, 2, 4] %}<button type="button" class="btn btn-sm flex-fill" data-years="{{ y }}">+{{ y }} J.</button>{% endfor %}</div>
+        </div>
+        <details class="mt-3">
+            <summary class="fw-bold" style="cursor:pointer"><i class="fas fa-building me-1"></i>Anlage & Prüfer <span class="text-secondary fw-normal small">{{ header.client }} · {{ header.device ?: 'Messgerät eintragen' }}</span></summary>
+            <div class="row g-2 mt-1">
+                <div class="col-lg-4"><label class="form-label small">Auftraggeber</label><input name="header[client]" class="form-control" value="{{ header.client }}"></div>
+                <div class="col-lg-5"><label class="form-label small">Anlage / Standort</label><input name="header[site]" class="form-control" value="{{ header.site }}"></div>
+                <div class="col-lg-3"><label class="form-label small">Auftrag</label><input name="header[order]" class="form-control" value="{{ header.order }}"></div>
+                <div class="col-6 col-lg-3"><label class="form-label small">Anlagenart</label><input name="header[type]" class="form-control" value="{{ header.type }}" list="wtl-types"></div>
+                <div class="col-6 col-lg-3"><label class="form-label small">Netzform</label><select name="header[net]" class="form-select">{% for n in ['TN-C-S', 'TN-S', 'TN-C', 'TT', 'IT'] %}<option {{ header.net == n ? 'selected' }}>{{ n }}</option>{% endfor %}</select></div>
+                <div class="col-6 col-lg-3"><label class="form-label small">Nennspannung</label><input name="header[voltage]" class="form-control" value="{{ header.voltage }}"></div>
+                <div class="col-6 col-lg-3"><label class="form-label small">Prüfer</label><input name="header[tester]" class="form-control" value="{{ header.tester }}"></div>
+                <div class="col-lg-4"><label class="form-label small">Messgerät</label><input name="header[device]" class="form-control" value="{{ header.device }}" placeholder="z. B. Benning IT 130"></div>
+                <div class="col-6 col-lg-4"><label class="form-label small">Seriennummer</label><input name="header[serial]" class="form-control" value="{{ header.serial }}"></div>
+                <div class="col-6 col-lg-4"><label class="form-label small">Kalibriert bis</label><input name="header[calibrated]" class="form-control" value="{{ header.calibrated }}" placeholder="MM/JJJJ"></div>
+                <div class="col-12"><label class="form-label small">Bemerkung</label><textarea name="header[remark]" class="form-control" rows="2" data-wtl-dictate>{{ header.remark }}</textarea></div>
+                <div class="col-12 form-hint">Messgerät, Seriennummer und Kalibrierung werden fürs nächste Protokoll gemerkt.</div>
+            </div>
+            <datalist id="wtl-types">{% for t in ['Wohngebäude', 'Gewerbe', 'Büro', 'Industrie', 'Landwirtschaft', 'Außenanlage', 'Baustrom'] %}<option value="{{ t }}">{% endfor %}</datalist>
+        </details>
+    </div>
+</div>
+
+<div class="d-flex align-items-center mb-2">
+    <strong>Stromkreise</strong>
+    <span class="ms-2 small text-secondary" id="wtl-sum"></span>
+    <button type="button" class="btn btn-sm ms-auto" id="wtl-open-all">alle auf/zu</button>
+</div>
+<div class="row g-2 mb-3" id="wtl-rows">
+    {% for c in data %}{% include '@WorkTimeLite/test/_test_row.html.twig' with {i: loop.index0, c: c} only %}{% endfor %}
+</div>
+<template id="wtl-row-tpl">{% include '@WorkTimeLite/test/_test_row.html.twig' with {i: '__i__', c: {pos: '', rcd_type: 'A', rcd_idn: '30'}} only %}</template>
+<button type="button" class="btn w-100 wtl-desk-auto mb-3" id="wtl-add"><i class="fas fa-plus me-1"></i>Stromkreis</button>
+
+<div class="position-sticky bottom-0 py-2" style="z-index:5;background:var(--tblr-body-bg)">
+    <button class="btn btn-primary w-100 wtl-desk-auto px-5"><i class="fas fa-save me-1"></i>Speichern</button>
+</div>
+</form>
+{% if test %}
+<form method="post" action="{{ path('wtl_test_delete', {tid: test.id}) }}" onsubmit="return confirm('Prüfprotokoll löschen?')" class="text-end mt-2">
+    <input type="hidden" name="_token" value="{{ csrf_token('wtl_test') }}"><button class="btn btn-sm btn-ghost-danger"><i class="fas fa-trash me-1"></i>Protokoll löschen</button>
+</form>
+{% endif %}
+<div class="form-hint mt-3">Grenzwerte (DIN VDE 0100-600): Riso ≥ 1 MΩ · Zs ≤ ⅔ · U₀/Iₐ (B: 5·In, C: 10·In) · RCD t(IΔn) ≤ 300 ms (Typ S ≤ 500 ms) · t(5·IΔn) ≤ 40 ms · U<sub>B</sub> ≤ 50 V. Hilfsmittel – die Bewertung trägt die prüfende Elektrofachkraft.</div>
+<script>
+(function () {
+    var form = document.getElementById('wtl-test'), rows = document.getElementById('wtl-rows');
+    var counter = rows.querySelectorAll('.wtl-c').length;
+    function num(v) { v = String(v || '').replace(',', '.').trim(); return v === '' || isNaN(v) ? null : parseFloat(v); }
+    function zsMax(dev) {
+        var m = String(dev || '').toUpperCase().match(/\b([BCDK])\s?(\d{1,3})\b/);
+        if (!m) { return null; }
+        var f = m[1] === 'B' ? 5 : (m[1] === 'C' ? 10 : 20);
+        return 230 / (f * parseInt(m[2], 10)) * 2 / 3;
+    }
+    function mark(inp, ok) { inp.classList.toggle('is-valid', ok === true); inp.classList.toggle('is-invalid', ok === false); }
+    function evalRow(card) {
+        var get = function (sel) { return card.querySelector(sel); };
+        var rcd = get('[data-f=rcd]').checked, three = get('[data-f=three]').checked, type = get('[data-f=rcd_type]').value;
+        card.querySelectorAll('.wtl-rcd').forEach(function (e) { e.style.display = rcd ? '' : 'none'; });
+        card.querySelectorAll('.wtl-3p').forEach(function (e) { e.style.display = three ? '' : 'none'; });
+        var res = [];
+        card.querySelectorAll('[data-check]').forEach(function (inp) {
+            var v = num(inp.value), k = inp.dataset.check, ok = null;
+            if (inp.closest('.wtl-3p') && !three) { mark(inp, null); return; }
+            if (inp.closest('.wtl-rcd') && !rcd) { mark(inp, null); return; }
+            if (v !== null) {
+                if (k === 'riso') { ok = v >= 1; }
+                if (k === 'zs') { var mx = zsMax(get('[data-f=device]').value); ok = mx === null ? null : v <= mx; }
+                if (k === 't_n') { ok = v <= (type === 'S' ? 500 : 300); }
+                if (k === 't_5') { ok = v <= 40; }
+                if (k === 'ub') { ok = v <= 50; }
+            }
+            mark(inp, ok);
+            if (ok !== null) { res.push(ok); }
+        });
+        if (!get('[data-f=visual_ok]').checked) { res.push(false); }
+        var badge = get('.wtl-c-res');
+        var r = res.length === 0 ? 'offen' : (res.indexOf(false) !== -1 ? 'fail' : 'ok');
+        badge.className = 'badge wtl-c-res ' + ({ok: 'bg-green-lt', fail: 'bg-red-lt', offen: 'bg-secondary-lt'})[r];
+        badge.textContent = ({ok: 'i. O.', fail: 'Fehler', offen: 'offen'})[r];
+        get('.wtl-c-pos').textContent = get('[data-f=pos]').value;
+        get('.wtl-c-dev').textContent = get('[data-f=device]').value;
+        get('.wtl-c-desc').textContent = get('[data-f=description]').value;
+        return r;
+    }
+    function evalAll() {
+        var cnt = {ok: 0, fail: 0, offen: 0};
+        rows.querySelectorAll('.wtl-c').forEach(function (c) { cnt[evalRow(c)]++; });
+        document.getElementById('wtl-sum').textContent = cnt.ok + ' i. O. · ' + cnt.fail + ' Fehler · ' + cnt.offen + ' offen';
+    }
+    rows.addEventListener('input', function (e) { evalRow(e.target.closest('.wtl-c')); evalAll(); });
+    rows.addEventListener('change', function (e) { evalRow(e.target.closest('.wtl-c')); evalAll(); });
+    rows.addEventListener('click', function (e) {
+        var del = e.target.closest('.wtl-c-del');
+        if (del && confirm('Stromkreis aus dem Protokoll entfernen?')) { del.closest('.wtl-c').remove(); evalAll(); }
+    });
+    document.getElementById('wtl-add').addEventListener('click', function () {
+        var html = document.getElementById('wtl-row-tpl').innerHTML.replace(/__i__/g, 'n' + (counter++));
+        rows.insertAdjacentHTML('beforeend', html);
+        var last = rows.lastElementChild; evalRow(last); last.querySelector('[data-f=pos]').focus();
+    });
+    document.getElementById('wtl-open-all').addEventListener('click', function () {
+        var ds = rows.querySelectorAll('details'), open = !ds[0] || !ds[0].open;
+        ds.forEach(function (d) { d.open = open; });
+    });
+    document.querySelectorAll('[data-years]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var d = new Date(form.querySelector('[name=date]').value || Date.now());
+            d.setFullYear(d.getFullYear() + parseInt(b.dataset.years, 10));
+            document.getElementById('wtl-next').value = d.toISOString().slice(0, 10);
+        });
+    });
+    evalAll();
+})();
+</script>
+{% endblock %}

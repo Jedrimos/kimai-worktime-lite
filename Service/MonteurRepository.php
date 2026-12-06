@@ -17,6 +17,7 @@ final class MonteurRepository
     public const TOOLS = 'kimai2_wtl_tools';
     public const STOCK = 'kimai2_wtl_stock';
     public const COMPANIONS = 'kimai2_wtl_companions';
+    public const TESTS = 'kimai2_wtl_tests';
 
     public const STATUS = ['geplant' => 'Geplant', 'laeuft' => 'Läuft', 'fertig' => 'Fertig', 'abgerechnet' => 'Abgerechnet'];
 
@@ -45,7 +46,81 @@ final class MonteurRepository
         $c->executeStatement('CREATE TABLE IF NOT EXISTS ' . self::TOOLS . ' (id INT AUTO_INCREMENT NOT NULL, user_id INT NOT NULL, name VARCHAR(150) NOT NULL, location VARCHAR(150) DEFAULT NULL, project_id INT DEFAULT NULL, updated_at DATETIME NOT NULL, INDEX wtl_tools_user (user_id), PRIMARY KEY(id))' . $opts);
         $c->executeStatement('CREATE TABLE IF NOT EXISTS ' . self::STOCK . ' (id INT AUTO_INCREMENT NOT NULL, user_id INT NOT NULL, text VARCHAR(200) NOT NULL, unit VARCHAR(20) DEFAULT NULL, low TINYINT(1) NOT NULL DEFAULT 0, updated_at DATETIME NOT NULL, INDEX wtl_stock_user (user_id), PRIMARY KEY(id))' . $opts);
         $c->executeStatement('CREATE TABLE IF NOT EXISTS ' . self::COMPANIONS . ' (id INT AUTO_INCREMENT NOT NULL, user_id INT NOT NULL, name VARCHAR(60) NOT NULL, UNIQUE INDEX wtl_comp_user_name (user_id, name), PRIMARY KEY(id))' . $opts);
+        $c->executeStatement('CREATE TABLE IF NOT EXISTS ' . self::TESTS . ' (id INT AUTO_INCREMENT NOT NULL, user_id INT NOT NULL, project_id INT NOT NULL, test_date DATE NOT NULL, kind VARCHAR(30) NOT NULL, next_date DATE DEFAULT NULL, header_json TEXT DEFAULT NULL, data_json MEDIUMTEXT DEFAULT NULL, result VARCHAR(10) DEFAULT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, INDEX wtl_tests_user_project (user_id, project_id), INDEX wtl_tests_next (user_id, next_date), PRIMARY KEY(id))' . $opts);
+        if (\count($c->fetchFirstColumn('SHOW COLUMNS FROM ' . self::CIRCUITS . " LIKE 'length'")) === 0) {
+            $c->executeStatement('ALTER TABLE ' . self::CIRCUITS . ' ADD length DECIMAL(8,1) DEFAULT NULL');
+        }
         $this->ready = true;
+    }
+
+    // ---------- Prüfprotokolle ----------
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function tests(int $userId, int $projectId): array
+    {
+        $this->ensure();
+
+        return $this->connection->fetchAllAssociative('SELECT id, test_date, kind, next_date, result FROM ' . self::TESTS . ' WHERE user_id = ? AND project_id = ? ORDER BY test_date DESC, id DESC', [$userId, $projectId]);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function test(int $userId, int $id): ?array
+    {
+        $this->ensure();
+        $r = $this->connection->fetchAssociative('SELECT * FROM ' . self::TESTS . ' WHERE id = ? AND user_id = ?', [$id, $userId]);
+        if ($r === false) {
+            return null;
+        }
+        $r['header'] = json_decode((string) $r['header_json'], true) ?: [];
+        $r['data'] = json_decode((string) $r['data_json'], true) ?: [];
+
+        return $r;
+    }
+
+    /**
+     * @param array<string, mixed> $header
+     * @param array<int, array<string, mixed>> $data
+     */
+    public function saveTest(int $userId, ?int $id, int $projectId, string $date, string $kind, ?string $next, array $header, array $data, string $result): int
+    {
+        $this->ensure();
+        $row = ['test_date' => $date, 'kind' => $kind, 'next_date' => $next, 'header_json' => json_encode($header, JSON_UNESCAPED_UNICODE), 'data_json' => json_encode(array_values($data), JSON_UNESCAPED_UNICODE), 'result' => $result, 'updated_at' => $this->now()];
+        if ($id !== null) {
+            $this->connection->update(self::TESTS, $row, ['id' => $id, 'user_id' => $userId]);
+
+            return $id;
+        }
+        $this->connection->insert(self::TESTS, $row + ['user_id' => $userId, 'project_id' => $projectId, 'created_at' => $this->now()]);
+
+        return (int) $this->connection->lastInsertId();
+    }
+
+    public function deleteTest(int $userId, int $id): void
+    {
+        $this->ensure();
+        $this->connection->delete(self::TESTS, ['id' => $id, 'user_id' => $userId]);
+    }
+
+    /**
+     * Fällige Wiederholungsprüfungen (bis +$days Tage), jeweils nur die neueste pro Baustelle.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function dueTests(int $userId, int $days = 60): array
+    {
+        $this->ensure();
+
+        return $this->connection->fetchAllAssociative(
+            'SELECT t.project_id, t.next_date, t.id FROM ' . self::TESTS . ' t
+             WHERE t.user_id = ? AND t.next_date IS NOT NULL AND t.next_date <= DATE_ADD(CURDATE(), INTERVAL ? DAY)
+               AND t.id = (SELECT t2.id FROM ' . self::TESTS . ' t2 WHERE t2.user_id = t.user_id AND t2.project_id = t.project_id ORDER BY t2.test_date DESC, t2.id DESC LIMIT 1)
+             ORDER BY t.next_date',
+            [$userId, $days]
+        );
     }
 
     // ---------- Mit wem ----------
@@ -193,7 +268,7 @@ final class MonteurRepository
     }
 
     /**
-     * @param array{board: ?string, pos: ?string, device: ?string, description: ?string, cable: ?string} $data
+     * @param array<string, mixed> $data
      */
     public function addCircuit(int $userId, int $projectId, array $data): void
     {
@@ -208,7 +283,7 @@ final class MonteurRepository
     public function updateCircuit(int $userId, int $id, array $data): void
     {
         $this->ensure();
-        $allowed = array_intersect_key($data, array_flip(['board', 'pos', 'device', 'description', 'cable']));
+        $allowed = array_intersect_key($data, array_flip(['board', 'pos', 'device', 'description', 'cable', 'length']));
         if ($allowed !== []) {
             $this->connection->update(self::CIRCUITS, $allowed, ['id' => $id, 'user_id' => $userId]);
         }

@@ -399,7 +399,8 @@ final class SiteController extends AbstractController
             'meta' => $this->monteur->meta($user->getId(), $project->getId()),
             'useStatus' => $this->settings->bool('site_status', true),
             'useAccess' => $this->settings->bool('site_access', true),
-            'useCircuits' => $this->settings->bool('site_circuits', true),
+            'useCircuits' => $this->settings->bool('site_circuits', true) || $this->settings->bool('site_tests', true),
+            'testCount' => $this->settings->bool('site_tests', true) ? \count($this->monteur->tests($user->getId(), $project->getId())) : 0,
             'circuitCount' => $this->settings->bool('site_circuits', true) ? \count($this->monteur->circuits($user->getId(), $project->getId())) : 0,
             'statusLabels' => MonteurRepository::STATUS,
             'photos' => $this->settings->bool('site_photos', true) ? \array_slice($this->repository->photos($user->getId(), $project->getId()), 0, 6) : null,
@@ -562,8 +563,10 @@ final class SiteController extends AbstractController
             return $this->redirectToRoute('wtl_site_circuits', ['id' => $id]);
         }
         $rows = $this->monteur->circuits($user->getId(), $id);
+        $va = $this->settings->string('verlegeart', 'C');
         $boards = [];
         foreach ($rows as $r) {
+            $r['check'] = \KimaiPlugin\WorkTimeLiteBundle\Service\Electro::checkCircuit($r['device'], $r['cable'], $r['length'] !== null ? (float) $r['length'] : null, $va);
             $boards[(string) ($r['board'] ?? '')][] = $r;
         }
         // nächste Position vorschlagen: F + (höchste Nummer + 1)
@@ -577,6 +580,7 @@ final class SiteController extends AbstractController
         }
 
         return $this->render('@WorkTimeLite/site/circuits.html.twig', [
+            'verlegeart' => \KimaiPlugin\WorkTimeLiteBundle\Service\Electro::VERLEGEARTEN[$va] ?? $va,
             'project' => $project,
             'boards' => $boards,
             'nextPos' => $next,
@@ -594,6 +598,62 @@ final class SiteController extends AbstractController
         }
 
         return $this->redirectToRoute('wtl_site_circuits', ['id' => $pid]);
+    }
+
+    #[Route(path: '/{id}/circuits/labels', name: 'wtl_site_labels_pdf', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function labelsPdf(int $id): Response
+    {
+        $this->denyUnless('site_circuits');
+        $user = $this->getUser();
+        $project = $this->loadProject($user, $id);
+        $boards = [];
+        foreach ($this->monteur->circuits($user->getId(), $id) as $r) {
+            $boards[(string) ($r['board'] ?? '')][] = $r;
+        }
+
+        return $this->pdfResponse($this->renderView('@WorkTimeLite/site/labels_pdf.html.twig', ['project' => $project, 'boards' => $boards]), 'Beschriftung ' . $project->getName());
+    }
+
+    #[Route(path: '/{id}/circuits/material', name: 'wtl_site_circuits_material', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function circuitsToMaterial(Request $request, int $id): Response
+    {
+        $this->denyUnless('site_circuits');
+        $user = $this->getUser();
+        $this->loadProject($user, $id);
+        if (!$this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
+            return $this->redirectToRoute('wtl_site_doku', ['id' => $id]);
+        }
+        $devices = [];
+        $cables = [];
+        foreach ($this->monteur->circuits($user->getId(), $id) as $r) {
+            if (trim((string) $r['device']) !== '') {
+                $k = trim((string) $r['device']);
+                $devices[$k] = ($devices[$k] ?? 0) + 1;
+            }
+            if (trim((string) $r['cable']) !== '' && $r['length'] !== null) {
+                $k = trim((string) $r['cable']);
+                $cables[$k] = ($cables[$k] ?? 0) + (float) $r['length'];
+            }
+        }
+        if ($devices === [] && $cables === []) {
+            $this->flashError('Keine Schutzorgane oder Leitungslängen eingetragen.');
+
+            return $this->redirectToRoute('wtl_site_doku', ['id' => $id]);
+        }
+        $today = (new \DateTimeImmutable('today', new \DateTimeZone($user->getTimezone())))->format('Y-m-d');
+        $sheet = $this->repository->createSheet($user->getId(), $id, 'material', $today, 'Stückliste Verteiler', null);
+        ksort($devices, SORT_NATURAL);
+        foreach ($devices as $text => $n) {
+            $this->repository->add($user->getId(), ['sheet_id' => $sheet, 'project_id' => $id, 'item_date' => $today, 'kind' => 'material', 'quantity' => $n, 'unit' => 'Stk', 'text' => $text, 'room' => null, 'supplier' => null]);
+        }
+        foreach ($cables as $text => $m) {
+            // 10 % Verschnitt, auf volle 5 m aufgerundet
+            $q = (int) (ceil($m * 1.1 / 5) * 5);
+            $this->repository->add($user->getId(), ['sheet_id' => $sheet, 'project_id' => $id, 'item_date' => $today, 'kind' => 'material', 'quantity' => $q, 'unit' => 'm', 'text' => $text, 'room' => null, 'supplier' => null]);
+        }
+        $this->addFlash('info', 'Stückliste als Materialbestellung angelegt (Leitungen +10 % Verschnitt).');
+
+        return $this->redirectToRoute('wtl_site_sheet', ['sid' => $sheet]);
     }
 
     #[Route(path: '/{id}/circuits/pdf', name: 'wtl_site_circuits_pdf', requirements: ['id' => '\d+'], methods: ['GET'])]
@@ -616,7 +676,7 @@ final class SiteController extends AbstractController
     }
 
     /**
-     * @return array{board: ?string, pos: ?string, device: ?string, description: ?string, cable: ?string}
+     * @return array<string, mixed>
      */
     private function circuitData(Request $request): array
     {
@@ -625,6 +685,8 @@ final class SiteController extends AbstractController
             $v = mb_substr(trim((string) $request->request->get($k)), 0, $len);
             $out[$k] = $v !== '' ? $v : null;
         }
+        $l = trim(str_replace(',', '.', (string) $request->request->get('length')));
+        $out['length'] = is_numeric($l) ? round((float) $l, 1) : null;
 
         return $out;
     }

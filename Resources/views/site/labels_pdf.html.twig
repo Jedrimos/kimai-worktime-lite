@@ -1,0 +1,24 @@
+<html><head><meta charset="utf-8"><style>
+body { font-family: sans-serif; font-size: 9pt; }
+h2 { font-size: 12pt; margin: 4mm 0 2mm 0; }
+table { border-collapse: collapse; }
+td { border: 0.3mm solid #333; width: 17.5mm; height: 14mm; text-align: center; vertical-align: middle; padding: 0.5mm; }
+.p { font-weight: bold; font-size: 10pt; }
+.d { font-size: 6.5pt; line-height: 1.1; }
+.hint { color: #666; font-size: 8pt; }
+</style></head><body>
+<div class="hint">Beschriftungsstreifen · {{ project.name }} · 1 Feld = 1 TE (17,5 mm) – ausschneiden und einlegen</div>
+{% for board, rows in boards %}
+    <h2>{{ board ?: 'Verteiler' }}</h2>
+    {% for chunk in rows|batch(12) %}
+        <table><tr>
+            {% for r in chunk %}
+                {% set p = r.device|default('')|upper %}
+                {% set wide = '3-POL' in p or '3P' in p or 'FI' in p %}
+                <td {{ wide ? 'colspan="2" style="width:35mm"' }}><div class="p">{{ r.pos }}</div><div class="d">{{ r.description|u.truncate(wide ? 40 : 22, '…') }}</div><div class="d">{{ r.device }}</div></td>
+            {% endfor %}
+        </tr></table>
+        <br>
+    {% endfor %}
+{% endfor %}
+</body></html>

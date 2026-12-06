@@ -1,0 +1,54 @@
+<html><head><meta charset="utf-8"><style>
+body { font-family: sans-serif; font-size: 8.5pt; color: #222; }
+.doctitle { font-size: 16pt; font-weight: bold; letter-spacing: .5px; }
+.head td { vertical-align: top; padding: 1mm 2mm; }
+table.m { width: 100%; border-collapse: collapse; margin-top: 3mm; }
+table.m th, table.m td { border: 0.2mm solid #888; padding: 1mm; text-align: center; }
+table.m th { background: #eee; font-size: 7.5pt; }
+td.l { text-align: left; }
+.ok { color: #1a7f37; } .fail { color: #c62828; font-weight: bold; }
+.box { border: 0.2mm solid #888; padding: 2mm; margin-top: 3mm; }
+.res-ok { background: #e6f4ea; } .res-fail { background: #fdecea; }
+</style></head><body>
+<table width="100%" class="head"><tr>
+    <td width="50%"><div class="doctitle">Prüfprotokoll</div><div>DIN VDE 0100-600 · {{ kinds[test.kind] ?? test.kind }}</div></td>
+    <td width="30%" style="font-size:8pt;color:#444">{{ employer|nl2br }}</td>
+    <td width="20%" style="text-align:right">{% if logo %}<img src="{{ logo }}" style="max-height:14mm;max-width:40mm">{% endif %}</td>
+</tr></table>
+<table width="100%" class="head" style="border:0.2mm solid #888;margin-top:2mm"><tr>
+    <td><b>Auftraggeber:</b> {{ header.client }}<br><b>Anlage:</b> {{ header.site }}<br>{% if header.order %}<b>Auftrag:</b> {{ header.order }}{% endif %}</td>
+    <td><b>Anlagenart:</b> {{ header.type }}<br><b>Netz:</b> {{ header.net }} · {{ header.voltage }}<br><b>Prüfdatum:</b> {{ test.test_date|date('d.m.Y') }}{% if test.next_date %} · <b>nächste Prüfung:</b> {{ test.next_date|date('d.m.Y') }}{% endif %}</td>
+    <td><b>Prüfer:</b> {{ header.tester }}<br><b>Messgerät:</b> {{ header.device }} {{ header.serial ? '(SN ' ~ header.serial ~ ')' }}<br>{% if header.calibrated %}<b>Kalibriert bis:</b> {{ header.calibrated }}{% endif %}</td>
+</tr></table>
+<table class="m">
+    <tr>
+        <th rowspan="2">Pos.</th><th rowspan="2">Stromkreis</th><th rowspan="2">Schutzorgan</th><th rowspan="2">Leitung</th><th rowspan="2">Besicht.</th>
+        <th rowspan="2">R<sub>PE</sub><br>Ω</th><th colspan="4">R<sub>iso</sub> MΩ (≥ 1)</th><th rowspan="2">Z<sub>s</sub> Ω</th><th rowspan="2">Z<sub>s</sub> max</th><th rowspan="2">I<sub>k</sub> A</th>
+        <th colspan="6">RCD</th><th rowspan="2">Ergebnis</th>
+    </tr>
+    <tr><th>L1</th><th>L2</th><th>L3</th><th>N</th><th>Typ</th><th>IΔn</th><th>t IΔn</th><th>t 5IΔn</th><th>U<sub>B</sub></th><th>½IΔn</th></tr>
+    {% for c in data %}
+        {% set ev = c._eval %}
+        <tr class="{{ ev.result == 'fail' ? 'res-fail' : (ev.result == 'ok' ? 'res-ok') }}">
+            <td>{{ c.pos }}</td><td class="l">{{ c.description }}{% if c.note %}<br><i>{{ c.note }}</i>{% endif %}</td><td>{{ c.device }}</td><td>{{ c.cable }}</td>
+            <td>{{ (c.visual_ok ?? true) ? '✓' : '✗' }}</td>
+            <td>{{ c.rpe }}</td>
+            {% for f in ['riso_l1', 'riso_l2', 'riso_l3', 'riso_n'] %}<td class="{{ ev[f] ?? '' }}">{{ (f in ['riso_l2', 'riso_l3'] and not c.three) ? '–' : attribute(c, f) }}</td>{% endfor %}
+            <td class="{{ ev.zs ?? '' }}">{{ c.zs }}</td><td>{{ c._zsmax ? c._zsmax|number_format(2, ',', '') : '' }}</td><td>{{ c.ik }}</td>
+            {% if c.rcd %}
+                <td>{{ c.rcd_type }}</td><td>{{ c.rcd_idn }}</td><td class="{{ ev.t_n ?? '' }}">{{ c.t_n }}</td><td class="{{ ev.t_5 ?? '' }}">{{ c.t_5 }}</td><td class="{{ ev.ub ?? '' }}">{{ c.ub }}</td><td>{{ c.halb_ok ? '✓' : '' }}</td>
+            {% else %}<td colspan="6">–</td>{% endif %}
+            <td class="{{ ev.result }}">{{ {ok: 'i. O.', fail: 'Mangel', offen: '–'}[ev.result] }}</td>
+        </tr>
+    {% endfor %}
+</table>
+{% set res = test.result %}
+<div class="box {{ res == 'ok' ? 'res-ok' : (res == 'fail' ? 'res-fail') }}">
+    <b>Gesamtergebnis:</b> {{ {ok: 'Keine Mängel festgestellt – die Anlage entspricht nach den durchgeführten Prüfungen den anerkannten Regeln der Technik.', fail: 'Mängel festgestellt – siehe markierte Stromkreise.', teil: 'Prüfung nicht vollständig.', offen: 'Keine Messwerte.'}[res] ?? res }}
+    {% if header.remark %}<br><b>Bemerkung:</b> {{ header.remark|nl2br }}{% endif %}
+</div>
+<table width="100%" style="margin-top:8mm"><tr>
+    <td width="50%" style="font-size:7.5pt;color:#555">Grenzwerte: Riso ≥ 1 MΩ · Zs ≤ ⅔·U₀/Iₐ · RCD t(IΔn) ≤ 300 ms (S ≤ 500 ms), t(5·IΔn) ≤ 40 ms, U<sub>B</sub> ≤ 50 V</td>
+    <td width="50%" style="text-align:center">{% if signature %}<img src="{{ signature }}" style="max-height:14mm"><br>{% endif %}<div style="border-top:0.2mm solid #333;width:70mm;margin:0 auto;padding-top:1mm">{{ header.tester }} · {{ test.test_date|date('d.m.Y') }}</div></td>
+</tr></table>
+</body></html>

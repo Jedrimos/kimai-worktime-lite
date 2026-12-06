@@ -35,6 +35,27 @@
         </div>
         <script>window.wtlTemplates = {{ templates|json_encode|raw }};</script>
     {% endif %}
+    {% if kind == 'material' %}
+        {% set std = {
+            'Steckdosen': ['Schuko-Steckdose', 'Schuko 2-fach', 'Schuko 3-fach', 'USB-Steckdose A+C', 'Steckdose IP44', 'CEE 16A 5-pol.', 'CEE 32A 5-pol.'],
+            'Schalter': ['Ausschalter', 'Wechselschalter', 'Serienschalter', 'Kreuzschalter', 'Taster', 'Jalousieschalter', 'Dimmer LED', 'Bewegungsmelder'],
+            'Rahmen': ['Rahmen 1-fach', 'Rahmen 2-fach', 'Rahmen 3-fach', 'Rahmen 4-fach', 'Rahmen 5-fach'],
+            'Dosen': ['Gerätedose UP', 'Gerätedose tief', 'Hohlwanddose', 'Abzweigdose AP', 'Abzweigdose UP', 'Leerrohr M20', 'Leerrohr M25'],
+            'Klemmen': ['Wago 221-412', 'Wago 221-413', 'Wago 221-415', 'Wago 2273-204', 'Lüsterklemme'],
+            'Verteiler': ['LS B16', 'LS B10', 'LS B16 3-pol.', 'FI 40/0,03 A 4-pol.', 'FI/LS B16 0,03', 'Überspannungsschutz Typ 1+2', 'N-/PE-Klemme', 'Hauptschalter']
+        } %}
+        <details class="mb-2">
+            <summary class="small fw-bold text-secondary" style="cursor:pointer"><i class="fas fa-th-large me-1"></i>Standardartikel</summary>
+            <div class="d-flex gap-1 flex-wrap my-2" role="tablist">
+                {% for cat, items in std %}<button type="button" class="btn btn-sm {{ loop.first ? 'btn-primary' }} wtl-stdcat" data-cat="{{ loop.index }}">{{ cat }}</button>{% endfor %}
+            </div>
+            {% for cat, items in std %}
+                <div class="wtl-stdlist" data-cat="{{ loop.index }}" style="display:{{ loop.first ? 'flex' : 'none' }};gap:.35rem;flex-wrap:wrap">
+                    {% for it in items %}<button type="button" class="btn btn-sm btn-outline-secondary wtl-fav" data-text="{{ it }}" data-unit="{{ it starts with 'Leerrohr' ? 'm' : 'Stk' }}">{{ it }}</button>{% endfor %}
+                </div>
+            {% endfor %}
+        </details>
+    {% endif %}
     {% if favorites|length > 0 %}
         <div class="mb-2" style="display:flex;gap:.35rem;overflow-x:auto;padding-bottom:.25rem">
             {% for f in favorites %}<button type="button" class="btn btn-sm btn-outline-primary wtl-fav text-nowrap" data-text="{{ f.text }}" data-unit="{{ f.unit }}">{{ f.text }}</button>{% endfor %}
@@ -176,6 +197,12 @@
         ti.value = text;
         ti.dispatchEvent(new Event('input', { bubbles: true }));
     }
+    document.querySelectorAll('.wtl-stdcat').forEach(function (b) {
+        b.addEventListener('click', function () {
+            document.querySelectorAll('.wtl-stdcat').forEach(function (x) { x.classList.toggle('btn-primary', x === b); });
+            document.querySelectorAll('.wtl-stdlist').forEach(function (l) { l.style.display = l.dataset.cat === b.dataset.cat ? 'flex' : 'none'; });
+        });
+    });
     document.querySelectorAll('.wtl-fav').forEach(function (b) {
         b.addEventListener('click', function () {
             var row = emptyRow();

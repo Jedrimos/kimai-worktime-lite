@@ -718,6 +718,18 @@
         <source>wtl.pref.business.help</source>
         <target>Zeigt den Menüpunkt „Gewerbe“: Kleinunternehmer-Ampel, Einnahmen, Ausgaben mit Beleg, Fahrten und EÜR-Übersicht.</target>
       </trans-unit>
+      <trans-unit id="wtl179" resname="wtl.cfg.site_tests">
+        <source>wtl.cfg.site_tests</source>
+        <target>Baustelle: Prüfprotokoll (VDE 0100-600)</target>
+      </trans-unit>
+      <trans-unit id="wtl180" resname="wtl.cfg.site_calc">
+        <source>wtl.cfg.site_calc</source>
+        <target>Rechner (Querschnitt, Leistung, Motor, Abstand)</target>
+      </trans-unit>
+      <trans-unit id="wtl181" resname="wtl.cfg.verlegeart">
+        <source>wtl.cfg.verlegeart</source>
+        <target>Standard-Verlegeart für den Querschnitts-Check</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

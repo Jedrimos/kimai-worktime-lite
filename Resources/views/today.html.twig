@@ -142,6 +142,13 @@
         </div>
     </div>
 
+    {% if dueTests|length > 0 %}
+        <div class="alert alert-info py-2 mb-3"><div class="w-100">
+            <div class="fw-bold mb-1"><i class="fas fa-clipboard-check me-1"></i>Prüfung fällig</div>
+            {% for d in dueTests %}{% if d.project %}<a class="btn btn-sm me-1 mb-1" href="{{ path('wtl_site_doku', {id: d.project_id}) }}">{{ d.project.name }} · {{ d.next_date|date('m/Y') }}</a>{% endif %}{% endfor %}
+        </div></div>
+    {% endif %}
+
     {# Kacheln #}
     <div class="row g-2 mb-3">
         {% if showTodos %}

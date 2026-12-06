@@ -1,7 +1,11 @@
 {% extends '@WorkTimeLite/_base.html.twig' %}
 {% set wtl_width = 'narrow' %}
-{% block page_title %}Werkzeug{% endblock %}
+{% block page_title %}Bus & Werkzeug{% endblock %}
 {% block wtl %}
+<div class="btn-group w-100 mb-3">
+    <a class="btn " href="{{ path('wtl_stock') }}"><i class="fas fa-boxes me-1"></i>Bus-Lager</a>
+    <a class="btn btn-primary" href="{{ path('wtl_tools') }}"><i class="fas fa-tools me-1"></i>Werkzeug</a>
+</div>
 {% set token = csrf_token('wtl_tools') %}
 <form method="post" class="d-flex gap-2 mb-3">
     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="action" value="add">

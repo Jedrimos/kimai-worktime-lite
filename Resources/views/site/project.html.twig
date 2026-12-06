@@ -73,7 +73,7 @@
     {% for k, label in kinds %}
         <a class="btn flex-fill" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: k}) }}"><i class="fas fa-plus me-1"></i>{{ label }}</a>
     {% endfor %}
-    {% if o.useCircuits %}<a class="btn flex-fill" href="{{ path('wtl_site_circuits', {id: project.id}) }}"><i class="fas fa-th me-1"></i>Stromkreise{% if o.circuitCount > 0 %} <span class="badge ms-1">{{ o.circuitCount }}</span>{% endif %}</a>{% endif %}
+    {% if o.useCircuits %}<a class="btn flex-fill" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-clipboard-check me-1"></i>Doku{% if o.circuitCount + o.testCount > 0 %} <span class="badge ms-1">{{ o.circuitCount }}{% if o.testCount %} · {{ o.testCount }} Prot.{% endif %}</span>{% endif %}</a>{% endif %}
 </div>
 
 {% if o.useAccess %}

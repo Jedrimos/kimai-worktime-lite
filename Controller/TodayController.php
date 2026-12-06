@@ -152,6 +152,7 @@ final class TodayController extends AbstractController
             'stamp' => $this->settings->bool('today_stamp', false),
             'useReport' => $this->settings->bool('site_report', true),
             'absenceProjects' => $absence,
+            'dueTests' => $this->settings->bool('site_tests', true) ? array_map(function ($d) { $d['project'] = $this->projectRepository->find($d['project_id']); return $d; }, $this->monteur->dueTests($user->getId(), 60)) : [],
             'now' => $now,
             'running' => $running,
             'todays' => $todays,

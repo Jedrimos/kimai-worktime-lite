@@ -1,0 +1,213 @@
+{% extends '@WorkTimeLite/_base.html.twig' %}
+{% block page_title %}Rechner{% endblock %}
+{% block wtl %}
+<style>
+    .wtl-calc .nav-link { font-weight: 600; white-space: nowrap; }
+    .wtl-calc .res { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .wtl-calc .tab-pane { padding-top: 1rem; }
+    .wtl-calc table td, .wtl-calc table th { font-variant-numeric: tabular-nums; }
+</style>
+<div class="wtl-calc">
+<ul class="nav nav-tabs flex-nowrap overflow-auto" role="tablist">
+    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#t-qs">Querschnitt</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#t-p">Leistung</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#t-zs">Abschaltung</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#t-m">Motor</a></li>
+    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#t-a">Abstand</a></li>
+</ul>
+<div class="tab-content">
+    {# Querschnitt / Spannungsfall #}
+    <div class="tab-pane active" id="t-qs">
+        <div class="row g-3">
+            <div class="col-lg-4">
+                <div class="card"><div class="card-body">
+                    <div class="row g-2">
+                        <div class="col-6"><label class="form-label">Strom / LSS (A)</label><input class="form-control" id="qs-i" inputmode="decimal" value="16"></div>
+                        <div class="col-6"><label class="form-label">Länge (m)</label><input class="form-control" id="qs-l" inputmode="decimal" value="25"></div>
+                        <div class="col-6"><label class="form-label">Netz</label><select class="form-select" id="qs-ph"><option value="1">1~ 230 V</option><option value="3">3~ 400 V</option></select></div>
+                        <div class="col-6"><label class="form-label">Material</label><select class="form-select" id="qs-mat"><option value="56">Kupfer</option><option value="35">Alu</option></select></div>
+                        <div class="col-6"><label class="form-label">Verlegeart</label><select class="form-select" id="qs-va">{% for k, l in {B1: 'B1 Rohr in Wand', B2: 'B2 Kanal', C: 'C auf/in Wand', E: 'E frei / Rinne'} %}<option value="{{ k }}" {{ verlegeart == k ? 'selected' }}>{{ l }}</option>{% endfor %}</select></div>
+                        <div class="col-6"><label class="form-label">max. ΔU %</label><select class="form-select" id="qs-du"><option>3</option><option>4</option><option>5</option><option>1.5</option></select></div>
+                    </div>
+                </div></div>
+                <div class="card mt-3"><div class="card-body text-center">
+                    <div class="text-secondary small">Empfohlener Querschnitt</div>
+                    <div class="res" id="qs-res">–</div>
+                    <div class="small text-secondary" id="qs-res2"></div>
+                </div></div>
+            </div>
+            <div class="col-lg-8">
+                <div class="card"><table class="table table-sm card-table mb-0">
+                    <thead><tr><th>mm²</th><th class="text-end">ΔU V</th><th class="text-end">ΔU %</th><th class="text-end">Iz A</th><th class="text-end">max. Länge</th><th></th></tr></thead>
+                    <tbody id="qs-tab"></tbody>
+                </table></div>
+                <div class="form-hint mt-2">Belastbarkeit Cu/PVC bei 30 °C (DIN VDE 0298-4), ohne Häufung und Temperatur-Umrechnung; Alu ≈ 78 %. cos φ = 1.</div>
+            </div>
+        </div>
+    </div>
+
+    {# Leistung / Strom #}
+    <div class="tab-pane" id="t-p">
+        <div class="row g-3"><div class="col-lg-5">
+            <div class="card"><div class="card-body">
+                <div class="row g-2">
+                    <div class="col-12"><div class="btn-group w-100"><input type="radio" class="btn-check" name="p-mode" id="pm1" value="p2i" checked><label class="btn" for="pm1">Leistung → Strom</label><input type="radio" class="btn-check" name="p-mode" id="pm2" value="i2p"><label class="btn" for="pm2">Strom → Leistung</label></div></div>
+                    <div class="col-6 p-in-p"><label class="form-label">Leistung (kW)</label><input class="form-control" id="p-p" inputmode="decimal" value="11"></div>
+                    <div class="col-6 p-in-i" style="display:none"><label class="form-label">Strom (A)</label><input class="form-control" id="p-i" inputmode="decimal" value="16"></div>
+                    <div class="col-6"><label class="form-label">Netz</label><select class="form-select" id="p-ph"><option value="3">3~ 400 V</option><option value="1">1~ 230 V</option></select></div>
+                    <div class="col-6"><label class="form-label">cos φ</label><select class="form-select" id="p-cos"><option>1</option><option>0.95</option><option>0.9</option><option>0.85</option><option>0.8</option></select></div>
+                </div>
+            </div></div>
+        </div><div class="col-lg-7">
+            <div class="card"><div class="card-body text-center">
+                <div class="text-secondary small" id="p-lbl">Strom</div><div class="res" id="p-res">–</div>
+                <div class="small text-secondary" id="p-res2"></div>
+            </div></div>
+            <div class="form-hint mt-2">I = P / (√3 · U · cos φ) bzw. I = P / (U · cos φ). Wallbox 11 kW ≈ 16 A, 22 kW ≈ 32 A.</div>
+        </div></div>
+    </div>
+
+    {# Abschaltbedingung #}
+    <div class="tab-pane" id="t-zs">
+        <div class="row g-3"><div class="col-lg-5">
+            <div class="card"><div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6"><label class="form-label">Charakteristik</label><select class="form-select" id="zs-c"><option value="5">B</option><option value="10">C</option><option value="20">D / K</option></select></div>
+                    <div class="col-6"><label class="form-label">Nennstrom (A)</label><select class="form-select" id="zs-in">{% for i in [6, 10, 13, 16, 20, 25, 32, 40, 50, 63] %}<option {{ i == 16 ? 'selected' }}>{{ i }}</option>{% endfor %}</select></div>
+                    <div class="col-12"><label class="form-label">Gemessenes Zs (Ω, optional)</label><input class="form-control" id="zs-m" inputmode="decimal"></div>
+                </div>
+            </div></div>
+        </div><div class="col-lg-7">
+            <div class="card"><div class="card-body text-center">
+                <div class="text-secondary small">Zs max (⅔-Regel, warme Leitung)</div><div class="res" id="zs-res">–</div>
+                <div class="small text-secondary" id="zs-res2"></div>
+                <div class="mt-2 fw-bold" id="zs-ok"></div>
+            </div></div>
+            <div class="form-hint mt-2">Iₐ = 5·In (B), 10·In (C), 20·In (D/K) für 0,4 s im TN-System; Zs ≤ ⅔ · U₀ / Iₐ mit U₀ = 230 V.</div>
+        </div></div>
+    </div>
+
+    {# Motor #}
+    <div class="tab-pane" id="t-m">
+        <div class="row g-3"><div class="col-lg-5">
+            <div class="card"><div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6"><label class="form-label">Leistung (kW)</label><input class="form-control" id="m-p" inputmode="decimal" value="5.5"></div>
+                    <div class="col-6"><label class="form-label">Spannung</label><select class="form-select" id="m-u"><option>400</option><option>230</option><option>690</option></select></div>
+                    <div class="col-4"><label class="form-label">cos φ</label><input class="form-control" id="m-cos" inputmode="decimal" value="0.85"></div>
+                    <div class="col-4"><label class="form-label">η %</label><input class="form-control" id="m-eta" inputmode="decimal" value="88"></div>
+                    <div class="col-4"><label class="form-label">Anlauf ×</label><input class="form-control" id="m-k" inputmode="decimal" value="6"></div>
+                </div>
+            </div></div>
+        </div><div class="col-lg-7">
+            <div class="card"><div class="card-body">
+                <div class="row text-center g-2">
+                    <div class="col-4"><div class="text-secondary small">Nennstrom</div><div class="res" id="m-in">–</div></div>
+                    <div class="col-4"><div class="text-secondary small">Anlaufstrom</div><div class="res" id="m-ia">–</div></div>
+                    <div class="col-4"><div class="text-secondary small">Motorschutz / LSS</div><div class="res" id="m-lss">–</div></div>
+                </div>
+            </div></div>
+            <div class="form-hint mt-2">In = P / (√3 · U · cos φ · η). Motorschutzschalter auf In einstellen; LSS-Vorschlag mit C-Charakteristik ≥ 1,25 · In.</div>
+        </div></div>
+    </div>
+
+    {# Abstand #}
+    <div class="tab-pane" id="t-a">
+        <div class="row g-3"><div class="col-lg-5">
+            <div class="card"><div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6"><label class="form-label">Raum / Strecke (m)</label><input class="form-control" id="a-l" inputmode="decimal" value="4.6"></div>
+                    <div class="col-6"><label class="form-label">Anzahl</label><input class="form-control" id="a-n" inputmode="numeric" value="3"></div>
+                    <div class="col-12"><div class="btn-group w-100">
+                        <input type="radio" class="btn-check" name="a-mode" id="am1" value="sym" checked><label class="btn" for="am1">Gleichmäßig</label>
+                        <input type="radio" class="btn-check" name="a-mode" id="am2" value="rand"><label class="btn" for="am2">Wand zu Wand</label>
+                        <input type="radio" class="btn-check" name="a-mode" id="am3" value="frei"><label class="btn" for="am3">Randabstand</label>
+                    </div></div>
+                    <div class="col-6 a-frei" style="display:none"><label class="form-label">Randabstand (m)</label><input class="form-control" id="a-w" inputmode="decimal" value="0.5"></div>
+                </div>
+            </div></div>
+        </div><div class="col-lg-7">
+            <div class="card"><div class="card-body">
+                <div class="row text-center g-2 mb-2">
+                    <div class="col-6"><div class="text-secondary small">Abstand dazwischen</div><div class="res" id="a-d">–</div></div>
+                    <div class="col-6"><div class="text-secondary small">Rand</div><div class="res" id="a-r">–</div></div>
+                </div>
+                <svg id="a-svg" viewBox="0 0 400 60" style="width:100%;height:70px"></svg>
+                <div class="small text-secondary text-center" id="a-pos"></div>
+            </div></div>
+        </div></div>
+    </div>
+</div>
+</div>
+<script>
+(function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var n = function (id) { var v = parseFloat(String($(id).value).replace(',', '.')); return isNaN(v) ? null : v; };
+    var f = function (v, d) { return v === null || !isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+    var QS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120];
+    var IZ2 = {1.5: [17.5, 16.5, 19.5, 22], 2.5: [24, 23, 27, 30], 4: [32, 30, 36, 40], 6: [41, 38, 46, 51], 10: [57, 52, 63, 70], 16: [76, 69, 85, 94], 25: [101, 90, 112, 119], 35: [125, 111, 138, 148], 50: [151, 133, 168, 180], 70: [192, 168, 213, 232], 95: [232, 201, 258, 282], 120: [269, 232, 299, 328]};
+    var IZ3 = {1.5: [15.5, 15, 17.5, 18.5], 2.5: [21, 20, 24, 25], 4: [28, 27, 32, 34], 6: [36, 34, 41, 43], 10: [50, 46, 57, 60], 16: [68, 62, 76, 80], 25: [89, 80, 96, 101], 35: [110, 99, 119, 126], 50: [134, 118, 144, 153], 70: [171, 149, 184, 196], 95: [207, 179, 223, 238], 120: [239, 206, 259, 276]};
+    var VA = {B1: 0, B2: 1, C: 2, E: 3};
+    function qs() {
+        var i = n('qs-i'), l = n('qs-l'), ph = parseInt($('qs-ph').value, 10), k = parseFloat($('qs-mat').value), va = VA[$('qs-va').value], dumax = parseFloat($('qs-du').value);
+        var u = ph === 3 ? 400 : 230, fac = ph === 3 ? Math.sqrt(3) : 2, tab = ph === 3 ? IZ3 : IZ2, alu = k < 50 ? 0.78 : 1;
+        var rows = '', best = null;
+        QS.forEach(function (a) {
+            var du = (i && l) ? fac * i * l / (k * a) : null, pct = du !== null ? du / u * 100 : null;
+            var iz = tab[a] ? tab[a][va] * alu : null, lmax = i ? (dumax / 100 * u) * k * a / (fac * i) : null;
+            var ok = pct !== null && pct <= dumax && (iz === null || i <= iz);
+            if (ok && best === null) { best = {a: a, pct: pct, iz: iz}; }
+            rows += '<tr class="' + (best && best.a === a ? 'table-active fw-bold' : '') + '"><td>' + f(a, a < 10 ? 1 : 0) + '</td><td class="text-end">' + f(du, 2) + '</td><td class="text-end ' + (pct > dumax ? 'text-danger' : '') + '">' + f(pct, 2) + '</td><td class="text-end ' + (iz !== null && i > iz ? 'text-danger' : '') + '">' + f(iz, 1) + '</td><td class="text-end">' + f(lmax, 0) + ' m</td><td>' + (ok ? '<i class="fas fa-check text-success"></i>' : '') + '</td></tr>';
+        });
+        $('qs-tab').innerHTML = rows;
+        $('qs-res').textContent = best ? f(best.a, best.a < 10 ? 1 : 0) + ' mm²' : '–';
+        $('qs-res2').textContent = best ? 'ΔU ' + f(best.pct, 2) + ' % · Iz ' + f(best.iz, 1) + ' A' : 'Werte eingeben';
+    }
+    function pw() {
+        var mode = document.querySelector('[name=p-mode]:checked').value, ph = parseInt($('p-ph').value, 10), cos = parseFloat($('p-cos').value), u = ph === 3 ? 400 : 230, fac = ph === 3 ? Math.sqrt(3) : 1;
+        document.querySelectorAll('.p-in-p').forEach(function (e) { e.style.display = mode === 'p2i' ? '' : 'none'; });
+        document.querySelectorAll('.p-in-i').forEach(function (e) { e.style.display = mode === 'i2p' ? '' : 'none'; });
+        if (mode === 'p2i') {
+            var p = n('p-p'), i = p ? p * 1000 / (fac * u * cos) : null;
+            $('p-lbl').textContent = 'Strom'; $('p-res').textContent = f(i, 1) + ' A';
+            var lss = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125].find(function (s) { return i && s >= i; });
+            $('p-res2').textContent = lss ? 'nächster LSS: ' + lss + ' A' : '';
+        } else {
+            var ii = n('p-i'), pp = ii ? fac * u * ii * cos / 1000 : null;
+            $('p-lbl').textContent = 'Leistung'; $('p-res').textContent = f(pp, 2) + ' kW'; $('p-res2').textContent = pp ? 'Scheinleistung ' + f(fac * u * ii / 1000, 2) + ' kVA' : '';
+        }
+    }
+    function zs() {
+        var c = parseInt($('zs-c').value, 10), inn = parseInt($('zs-in').value, 10), ia = c * inn, max = 230 / ia * 2 / 3, m = n('zs-m');
+        $('zs-res').textContent = f(max, 2) + ' Ω'; $('zs-res2').textContent = 'Iₐ = ' + ia + ' A · ohne ⅔: ' + f(230 / ia, 2) + ' Ω · Ik min ' + f(ia * 1.5, 0) + ' A';
+        $('zs-ok').innerHTML = m === null ? '' : (m <= max ? '<span class="text-success"><i class="fas fa-check me-1"></i>Abschaltbedingung erfüllt</span>' : '<span class="text-danger"><i class="fas fa-times me-1"></i>Zs zu hoch</span>');
+    }
+    function motor() {
+        var p = n('m-p'), u = parseFloat($('m-u').value), cos = n('m-cos'), eta = n('m-eta'), k = n('m-k');
+        var inn = p && cos && eta ? p * 1000 / (Math.sqrt(3) * u * cos * eta / 100) : null;
+        $('m-in').textContent = f(inn, 1) + ' A'; $('m-ia').textContent = f(inn && k ? inn * k : null, 0) + ' A';
+        var lss = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125].find(function (s) { return inn && s >= inn * 1.25; });
+        $('m-lss').textContent = lss ? 'C' + lss : '–';
+    }
+    function abstand() {
+        var l = n('a-l'), cnt = parseInt($('a-n').value, 10), mode = document.querySelector('[name=a-mode]:checked').value, w = n('a-w') || 0;
+        document.querySelectorAll('.a-frei').forEach(function (e) { e.style.display = mode === 'frei' ? '' : 'none'; });
+        if (!l || !cnt || cnt < 1) { return; }
+        var d, r, pos = [];
+        if (mode === 'sym') { d = l / cnt; r = d / 2; }
+        else if (mode === 'rand') { d = cnt > 1 ? l / (cnt - 1) : 0; r = cnt > 1 ? 0 : l / 2; }
+        else { r = w; d = cnt > 1 ? (l - 2 * w) / (cnt - 1) : 0; }
+        for (var k = 0; k < cnt; k++) { pos.push(r + k * d); }
+        $('a-d').textContent = cnt > 1 ? f(d * 100, 1) + ' cm' : '–'; $('a-r').textContent = f(r * 100, 1) + ' cm';
+        $('a-pos').textContent = 'Positionen ab Wand: ' + pos.map(function (p) { return f(p * 100, 0); }).join(' · ') + ' cm';
+        var svg = '<line x1="10" y1="40" x2="390" y2="40" stroke="currentColor" stroke-width="2"/><line x1="10" y1="25" x2="10" y2="55" stroke="currentColor"/><line x1="390" y1="25" x2="390" y2="55" stroke="currentColor"/>';
+        pos.forEach(function (p) { var x = 10 + p / l * 380; svg += '<circle cx="' + x + '" cy="40" r="7" fill="#03a9f4"/>'; });
+        $('a-svg').innerHTML = svg;
+    }
+    function all() { qs(); pw(); zs(); motor(); abstand(); }
+    document.querySelector('.wtl-calc').addEventListener('input', all);
+    document.querySelector('.wtl-calc').addEventListener('change', all);
+    all();
+})();
+</script>
+{% endblock %}

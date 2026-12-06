@@ -4,7 +4,7 @@
 {% block wtl %}
 {% set token = csrf_token('wtl_site') %}
 <div class="d-flex gap-2 mb-3">
-    <a class="btn" href="{{ path('wtl_site_project', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>{{ project.name }}</a>
+    <a class="btn" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>Doku</a>
     {% if boards|length > 0 %}<a class="btn btn-primary ms-auto" href="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a>{% endif %}
 </div>
 <form method="post" class="card mb-3" autocomplete="off">
@@ -15,7 +15,8 @@
             <div class="col-4"><input type="text" name="pos" class="form-control" placeholder="Pos." value="{{ nextPos }}"></div>
             <div class="col-5"><input type="text" name="device" class="form-control" placeholder="B16 / FI 40/0,03" list="wtl-devices"></div>
             <div class="col-7"><input type="text" name="cable" class="form-control" placeholder="Leitung (NYM-J 3x1,5)" list="wtl-cables"></div>
-            <div class="col-12"><input type="text" name="description" class="form-control" placeholder="Was hängt dran? (Küche Steckdosen)" data-wtl-dictate></div>
+            <div class="col-8"><input type="text" name="description" class="form-control" placeholder="Was hängt dran? (Küche Steckdosen)" data-wtl-dictate></div>
+            <div class="col-4"><input type="text" name="length" class="form-control" inputmode="decimal" placeholder="Länge m"></div>
             <div class="col-12"><button class="btn btn-primary w-100"><i class="fas fa-plus me-1"></i>Stromkreis hinzufügen</button></div>
         </div>
         <datalist id="wtl-boards">{% for b, rows in boards %}{% if b %}<option value="{{ b }}">{% endif %}{% endfor %}</datalist>
@@ -23,6 +24,7 @@
         <datalist id="wtl-cables">{% for c in ['NYM-J 3x1,5','NYM-J 3x2,5','NYM-J 5x1,5','NYM-J 5x2,5','NYM-J 5x4','NYM-J 5x6','NYM-J 5x10','NYY-J 5x16','J-Y(St)Y 2x2x0,8'] %}<option value="{{ c }}">{% endfor %}</datalist>
     </div>
 </form>
+<div class="form-hint mb-2">Check: Schutzorgan ≤ Belastbarkeit (Verlegeart {{ verlegeart }}, ohne Häufung/Temperatur) und Spannungsfall ≤ 3 % mit Länge. Verlegeart in den Plugin-Einstellungen.</div>
 {% for board, rows in boards %}
     <div class="card mb-3">
         <div class="card-header py-2"><strong><i class="fas fa-th me-2"></i>{{ board ?: 'Ohne Verteiler' }}</strong><span class="badge ms-auto">{{ rows|length }}</span></div>
@@ -32,7 +34,11 @@
                     <summary class="d-flex gap-2 align-items-center" style="list-style:none;cursor:pointer">
                         <span class="fw-bold" style="min-width:3rem">{{ r.pos }}</span>
                         <span class="badge bg-blue-lt" style="min-width:4.5rem">{{ r.device }}</span>
-                        <span class="flex-fill">{{ r.description }}<br><small class="text-secondary">{{ r.cable }}</small></span>
+                        <span class="flex-fill">{{ r.description }}<br><small class="text-secondary">{{ r.cable }}{% if r.length %} · {{ r.length|number_format(1, ',', '')|trim('0', 'right')|trim(',', 'right') }} m{% endif %}</small>
+                            {% if r.check.status == 'fail' or r.check.status == 'warn' %}<br><small class="{{ r.check.status == 'fail' ? 'text-danger' : 'text-warning' }}"><i class="fas fa-exclamation-triangle me-1"></i>{{ r.check.notes|join(' · ') }}</small>{% endif %}
+                            {% if not r.device and r.check.recommend %}<br><small class="text-secondary">Vorschlag: {{ r.check.recommend }}</small>{% endif %}
+                        </span>
+                        {% if r.check.status == 'ok' and r.device %}<i class="fas fa-check-circle text-success" title="Querschnitt passt{{ r.check.du ? ', ΔU ' ~ r.check.du|round(1) ~ ' %' }}"></i>{% endif %}
                         <i class="fas fa-pen text-secondary small"></i>
                     </summary>
                     <form method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'edit'}) }}" class="row g-2 mt-2">
@@ -41,7 +47,8 @@
                         <div class="col-4"><input type="text" name="pos" class="form-control form-control-sm" value="{{ r.pos }}"></div>
                         <div class="col-5"><input type="text" name="device" class="form-control form-control-sm" value="{{ r.device }}" list="wtl-devices"></div>
                         <div class="col-7"><input type="text" name="cable" class="form-control form-control-sm" value="{{ r.cable }}" list="wtl-cables"></div>
-                        <div class="col-12"><input type="text" name="description" class="form-control form-control-sm" value="{{ r.description }}"></div>
+                        <div class="col-8"><input type="text" name="description" class="form-control form-control-sm" value="{{ r.description }}"></div>
+                        <div class="col-4"><input type="text" name="length" class="form-control form-control-sm" inputmode="decimal" value="{{ r.length }}" placeholder="Länge m"></div>
                         <div class="col-8"><button class="btn btn-sm btn-primary w-100">Speichern</button></div>
                     </form>
                     <form method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'delete'}) }}" onsubmit="return confirm('Stromkreis löschen?')" class="text-end mt-1">

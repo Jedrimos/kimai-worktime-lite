@@ -1,0 +1,55 @@
+{% extends '@WorkTimeLite/_base.html.twig' %}
+{% block page_title %}Doku · {{ project.name }}{% endblock %}
+{% block wtl %}
+<div class="d-flex gap-2 mb-3">
+    <a class="btn" href="{{ path('wtl_site_project', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>{{ project.name }}</a>
+</div>
+<div class="row g-3">
+    {% if useCircuits %}
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="avatar bg-blue-lt"><i class="fas fa-th"></i></span>
+                    <div><div class="h3 mb-0">Stromkreise</div><div class="text-secondary small">{{ circuitCount }} Stromkreise{% if checks.fail > 0 %} · <span class="text-danger">{{ checks.fail }} Fehler</span>{% endif %}{% if checks.warn > 0 %} · <span class="text-warning">{{ checks.warn }} Hinweise</span>{% endif %}</div></div>
+                </div>
+                <div class="text-secondary small mb-3">Verteiler, Schutzorgane, Leitungen und Längen – mit Querschnitts- und Spannungsfall-Check.</div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-primary" href="{{ path('wtl_site_circuits', {id: project.id}) }}"><i class="fas fa-pen me-1"></i>Bearbeiten</a>
+                    {% if circuitCount > 0 %}
+                        <a class="btn" href="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>Liste</a>
+                        <a class="btn" href="{{ path('wtl_site_labels_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-tags me-1"></i>Beschriftung</a>
+                        <form method="post" action="{{ path('wtl_site_circuits_material', {id: project.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('wtl_site') }}"><button class="btn"><i class="fas fa-boxes me-1"></i>Stückliste → Material</button></form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if useTests %}
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <span class="avatar bg-orange-lt"><i class="fas fa-clipboard-check"></i></span>
+                    <div><div class="h3 mb-0">Prüfprotokoll</div><div class="text-secondary small">DIN VDE 0100-600 · Riso, Zs, RCD</div></div>
+                </div>
+                <div class="text-secondary small mb-3">{{ circuitCount > 0 ? 'Die Stromkreise werden automatisch übernommen.' : 'Tipp: erst Stromkreise eintragen, dann werden sie übernommen.' }}</div>
+                <a class="btn btn-primary mb-2" href="{{ path('wtl_test_new', {id: project.id}) }}"><i class="fas fa-plus me-1"></i>Neues Protokoll</a>
+            </div>
+            {% if tests|length > 0 %}
+            <div class="list-group list-group-flush">
+                {% set rc = {ok: ['bg-green-lt', 'i. O.'], fail: ['bg-red-lt', 'Mängel'], teil: ['bg-yellow-lt', 'teilweise'], offen: ['bg-secondary-lt', 'offen']} %}
+                {% for t in tests %}
+                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" href="{{ path('wtl_test', {tid: t.id}) }}">
+                        <div class="flex-fill"><strong>{{ kinds[t.kind] ?? t.kind }}</strong> · {{ t.test_date|date('d.m.Y') }}{% if t.next_date %}<div class="small text-secondary">nächste Prüfung {{ t.next_date|date('m/Y') }}</div>{% endif %}</div>
+                        <span class="badge {{ rc[t.result][0] ?? '' }}">{{ rc[t.result][1] ?? t.result }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

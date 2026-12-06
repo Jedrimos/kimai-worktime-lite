@@ -1,0 +1,48 @@
+{# params: i, c #}
+{% set ev = c._eval ?? {} %}
+{% set rc = {ok: ['bg-green-lt', 'i. O.'], fail: ['bg-red-lt', 'Fehler'], offen: ['bg-secondary-lt', 'offen']} %}
+<div class="col-lg-6 wtl-c">
+<details class="card mb-0 h-100" {{ (c.pos ?? '') == '' ? 'open' }}>
+    <summary class="card-body py-2 d-flex align-items-center gap-2" style="list-style:none;cursor:pointer">
+        <strong class="wtl-c-pos" style="min-width:2.6rem">{{ c.pos ?? '' }}</strong>
+        <span class="badge bg-blue-lt wtl-c-dev">{{ c.device ?? '' }}</span>
+        <span class="flex-fill text-truncate wtl-c-desc">{{ c.description ?? '' }}</span>
+        <span class="badge wtl-c-res {{ rc[ev.result ?? 'offen'][0] }}">{{ rc[ev.result ?? 'offen'][1] }}</span>
+        <i class="fas fa-chevron-down small text-secondary"></i>
+    </summary>
+    <div class="card-body pt-0">
+        <div class="row g-2 mb-2">
+            <div class="col-3"><label class="form-label small mb-0">Pos.</label><input name="c[{{ i }}][pos]" class="form-control form-control-sm" value="{{ c.pos ?? '' }}" data-f="pos"></div>
+            <div class="col-4"><label class="form-label small mb-0">Schutzorgan</label><input name="c[{{ i }}][device]" class="form-control form-control-sm" value="{{ c.device ?? '' }}" data-f="device" placeholder="B16"></div>
+            <div class="col-5"><label class="form-label small mb-0">Leitung</label><input name="c[{{ i }}][cable]" class="form-control form-control-sm" value="{{ c.cable ?? '' }}" placeholder="NYM-J 3x1,5"></div>
+            <div class="col-12"><input name="c[{{ i }}][description]" class="form-control form-control-sm" value="{{ c.description ?? '' }}" data-f="description" placeholder="Stromkreis (z. B. Küche Steckdosen)"></div>
+        </div>
+        <div class="d-flex flex-wrap gap-3 mb-2 small">
+            <label class="form-check mb-0"><input type="hidden" name="c[{{ i }}][visual_set]" value="1"><input type="checkbox" class="form-check-input" name="c[{{ i }}][visual_ok]" value="1" {{ (c.visual_ok ?? true) ? 'checked' }} data-f="visual_ok"><span class="form-check-label">Besichtigung i. O.</span></label>
+            <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="c[{{ i }}][three]" value="1" {{ (c.three ?? false) ? 'checked' }} data-f="three"><span class="form-check-label">3-phasig</span></label>
+            <label class="form-check mb-0"><input type="checkbox" class="form-check-input" name="c[{{ i }}][rcd]" value="1" {{ (c.rcd ?? false) ? 'checked' }} data-f="rcd"><span class="form-check-label">mit RCD</span></label>
+        </div>
+        <div class="row g-2">
+            <div class="col-4"><label class="form-label small mb-0">R<sub>PE</sub> Ω</label><input name="c[{{ i }}][rpe]" class="form-control form-control-sm" inputmode="decimal" value="{{ c.rpe ?? '' }}"></div>
+            <div class="col-4"><label class="form-label small mb-0">Z<sub>s</sub> Ω{% if c._zsmax ?? null %} <span class="text-secondary">≤ {{ c._zsmax|number_format(2, ',', '') }}</span>{% endif %}</label><input name="c[{{ i }}][zs]" class="form-control form-control-sm {{ ev.zs is defined ? (ev.zs == 'ok' ? 'is-valid' : 'is-invalid') }}" inputmode="decimal" value="{{ c.zs ?? '' }}" data-check="zs"></div>
+            <div class="col-4"><label class="form-label small mb-0">I<sub>k</sub> A</label><input name="c[{{ i }}][ik]" class="form-control form-control-sm" inputmode="decimal" value="{{ c.ik ?? '' }}"></div>
+            <div class="col-3"><label class="form-label small mb-0">Riso L1</label><input name="c[{{ i }}][riso_l1]" class="form-control form-control-sm {{ ev.riso_l1 is defined ? (ev.riso_l1 == 'ok' ? 'is-valid' : 'is-invalid') }}" inputmode="decimal" value="{{ c.riso_l1 ?? '' }}" data-check="riso" placeholder="MΩ"></div>
+            <div class="col-3 wtl-3p"><label class="form-label small mb-0">L2</label><input name="c[{{ i }}][riso_l2]" class="form-control form-control-sm {{ ev.riso_l2 is defined ? (ev.riso_l2 == 'ok' ? 'is-valid' : 'is-invalid') }}" inputmode="decimal" value="{{ c.riso_l2 ?? '' }}" data-check="riso" placeholder="MΩ"></div>
+            <div class="col-3 wtl-3p"><label class="form-label small mb-0">L3</label><input name="c[{{ i }}][riso_l3]" class="form-control form-control-sm {{ ev.riso_l3 is defined ? (ev.riso_l3 == 'ok' ? 'is-valid' : 'is-invalid') }}" inputmode="decimal" value="{{ c.riso_l3 ?? '' }}" data-check="riso" placeholder="MΩ"></div>
+            <div class="col-3"><label class="form-label small mb-0">N</label><input name="c[{{ i }}][riso_n]" class="form-control form-control-sm {{ ev.riso_n is defined ? (ev.riso_n == 'ok' ? 'is-valid' : 'is-invalid') }}" inputmode="decimal" value="{{ c.riso_n ?? '' }}" data-check="riso" placeholder="MΩ"></div>
+        </div>
+        <div class="row g-2 mt-1 wtl-rcd">
+            <div class="col-3"><label class="form-label small mb-0">Typ</label><select name="c[{{ i }}][rcd_type]" class="form-select form-select-sm" data-f="rcd_type">{% for t in ['A', 'AC', 'F', 'B', 'S'] %}<option {{ (c.rcd_type ?? 'A') == t ? 'selected' }}>{{ t }}</option>{% endfor %}</select></div>
+            <div class="col-3"><label class="form-label small mb-0">IΔn mA</label><input name="c[{{ i }}][rcd_idn]" class="form-control form-control-sm" inputmode="numeric" value="{{ c.rcd_idn ?? '30' }}"></div>
+            <div class="col-3"><label class="form-label small mb-0">t IΔn ms</label><input name="c[{{ i }}][t_n]" class="form-control form-control-sm {{ ev.t_n is defined ? (ev.t_n == 'ok' ? 'is-valid' : 'is-invalid') }}" inputmode="decimal" value="{{ c.t_n ?? '' }}" data-check="t_n"></div>
+            <div class="col-3"><label class="form-label small mb-0">t 5×IΔn</label><input name="c[{{ i }}][t_5]" class="form-control form-control-sm {{ ev.t_5 is defined ? (ev.t_5 == 'ok' ? 'is-valid' : 'is-invalid') }}" inputmode="decimal" value="{{ c.t_5 ?? '' }}" data-check="t_5"></div>
+            <div class="col-4"><label class="form-label small mb-0">U<sub>B</sub> V</label><input name="c[{{ i }}][ub]" class="form-control form-control-sm {{ ev.ub is defined ? (ev.ub == 'ok' ? 'is-valid' : 'is-invalid') }}" inputmode="decimal" value="{{ c.ub ?? '' }}" data-check="ub"></div>
+            <div class="col-8 d-flex align-items-end"><label class="form-check mb-1 small"><input type="checkbox" class="form-check-input" name="c[{{ i }}][halb_ok]" value="1" {{ (c.halb_ok ?? false) ? 'checked' }}><span class="form-check-label">½ IΔn: nicht ausgelöst ✓</span></label></div>
+        </div>
+        <div class="d-flex gap-2 mt-2">
+            <input name="c[{{ i }}][note]" class="form-control form-control-sm" value="{{ c.note ?? '' }}" placeholder="Bemerkung / Mangel" data-wtl-dictate>
+            <button type="button" class="btn btn-sm btn-ghost-danger wtl-c-del" title="Stromkreis entfernen"><i class="fas fa-trash"></i></button>
+        </div>
+    </div>
+</details>
+</div>

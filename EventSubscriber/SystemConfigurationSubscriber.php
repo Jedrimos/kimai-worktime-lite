@@ -90,6 +90,9 @@ final class SystemConfigurationSubscriber implements EventSubscriberInterface
         $config[] = $this->cfg('site_feierabend')->setType(CheckboxType::class);
         $config[] = $this->cfg('today_stamp')->setType(CheckboxType::class);
         $config[] = $this->cfg('site_report')->setType(CheckboxType::class);
+        $config[] = $this->cfg('site_tests')->setType(CheckboxType::class);
+        $config[] = $this->cfg('site_calc')->setType(CheckboxType::class);
+        $config[] = $this->cfg('verlegeart')->setType(ChoiceType::class)->setOptions(['choices' => array_flip(\KimaiPlugin\WorkTimeLiteBundle\Service\Electro::VERLEGEARTEN)]);
         $config[] = $this->cfg('site_packlist')->setType(CheckboxType::class);
         $config[] = $this->cfg('site_ampel')->setType(CheckboxType::class);
         $config[] = $this->cfg('site_tools')->setType(CheckboxType::class);
