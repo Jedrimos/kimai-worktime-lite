@@ -4,3 +4,8 @@ worktime_lite:
     prefix: /{_locale}/worktime-lite
     defaults:
         _locale: '%locale%'
+
+# öffentlich (ohne Login) – nur über geheimen Link, z. B. QR-Code im Verteiler
+worktime_lite_public:
+    resource: "@WorkTimeLiteBundle/Open/"
+    type: attribute

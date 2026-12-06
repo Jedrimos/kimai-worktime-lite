@@ -1,0 +1,71 @@
+{% extends '@WorkTimeLite/_base.html.twig' %}
+{% block page_title %}Foto markieren{% endblock %}
+{% block wtl %}
+<style>
+    #wtl-draw-wrap { position: relative; touch-action: none; background: #111; border-radius: .5rem; overflow: hidden; }
+    #wtl-draw { display: block; width: 100%; height: auto; }
+    .wtl-tool.active { outline: 2px solid #03a9f4; }
+    .wtl-col { width: 2rem; height: 2rem; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #999; }
+</style>
+<div class="d-flex gap-2 mb-2 flex-wrap align-items-center">
+    <a class="btn" href="{{ path('wtl_site_photos', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>Fotos</a>
+    <div class="btn-group">
+        <button type="button" class="btn wtl-tool active" data-tool="arrow" title="Pfeil"><i class="fas fa-long-arrow-alt-right"></i></button>
+        <button type="button" class="btn wtl-tool" data-tool="circle" title="Kreis"><i class="far fa-circle"></i></button>
+        <button type="button" class="btn wtl-tool" data-tool="rect" title="Rechteck"><i class="far fa-square"></i></button>
+        <button type="button" class="btn wtl-tool" data-tool="pen" title="Stift"><i class="fas fa-pen"></i></button>
+        <button type="button" class="btn wtl-tool" data-tool="text" title="Text"><i class="fas fa-font"></i></button>
+    </div>
+    <div class="d-flex gap-1">
+        {% for c in ['#ff1744', '#ffea00', '#03a9f4', '#00e676', '#ffffff'] %}<button type="button" class="wtl-col {{ loop.first ? 'active' }}" data-color="{{ c }}" style="background:{{ c }}"></button>{% endfor %}
+    </div>
+    <button type="button" class="btn" id="wtl-undo-stroke" title="Letzten Strich zurück"><i class="fas fa-undo"></i></button>
+</div>
+<div id="wtl-draw-wrap"><canvas id="wtl-draw"></canvas></div>
+<form method="post" id="wtl-draw-form" class="mt-3">
+    <input type="hidden" name="_token" value="{{ csrf_token('wtl_site') }}"><input type="hidden" name="image" id="wtl-draw-data">
+    <button class="btn btn-primary w-100 wtl-desk-auto px-4"><i class="fas fa-save me-1"></i>Als neues Foto speichern</button>
+    <div class="form-hint mt-1">Das Original bleibt erhalten.</div>
+</form>
+<script>
+(function () {
+    var c = document.getElementById('wtl-draw'), ctx = c.getContext('2d'), img = new Image(), tool = 'arrow', color = '#ff1744';
+    var shapes = [], cur = null;
+    img.onload = function () { c.width = img.naturalWidth; c.height = img.naturalHeight; redraw(); };
+    img.src = {{ path('wtl_site_photo', {pid: photo.id})|json_encode|raw }};
+    function lw() { return Math.max(4, c.width / 220); }
+    function pos(e) { var r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; }
+    function drawShape(s) {
+        ctx.strokeStyle = s.color; ctx.fillStyle = s.color; ctx.lineWidth = s.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        var a = s.a, b = s.b;
+        if (s.tool === 'pen') { ctx.beginPath(); s.pts.forEach(function (p, i) { i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }); ctx.stroke(); }
+        if (s.tool === 'rect') { ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
+        if (s.tool === 'circle') { ctx.beginPath(); ctx.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(b[0] - a[0]) / 2, Math.abs(b[1] - a[1]) / 2, 0, 0, Math.PI * 2); ctx.stroke(); }
+        if (s.tool === 'arrow') {
+            var ang = Math.atan2(b[1] - a[1], b[0] - a[0]), h = s.w * 4;
+            ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - h * Math.cos(ang - 0.45), b[1] - h * Math.sin(ang - 0.45)); ctx.lineTo(b[0] - h * Math.cos(ang + 0.45), b[1] - h * Math.sin(ang + 0.45)); ctx.closePath(); ctx.fill();
+        }
+        if (s.tool === 'text') { ctx.font = 'bold ' + (s.w * 7) + 'px sans-serif'; ctx.lineWidth = s.w / 2; ctx.strokeStyle = '#000'; ctx.strokeText(s.text, a[0], a[1]); ctx.fillText(s.text, a[0], a[1]); }
+    }
+    function redraw() { ctx.drawImage(img, 0, 0); shapes.forEach(drawShape); if (cur) { drawShape(cur); } }
+    c.addEventListener('pointerdown', function (e) {
+        var p = pos(e);
+        if (tool === 'text') { var t = window.prompt('Text:'); if (t) { shapes.push({tool: 'text', a: p, text: t, color: color, w: lw()}); redraw(); } return; }
+        cur = {tool: tool, a: p, b: p, pts: [p], color: color, w: lw()}; c.setPointerCapture(e.pointerId);
+    });
+    c.addEventListener('pointermove', function (e) { if (!cur) { return; } var p = pos(e); cur.b = p; if (cur.tool === 'pen') { cur.pts.push(p); } redraw(); });
+    c.addEventListener('pointerup', function () { if (cur) { shapes.push(cur); cur = null; redraw(); } });
+    document.querySelectorAll('.wtl-tool').forEach(function (b) { b.addEventListener('click', function () { tool = b.dataset.tool; document.querySelectorAll('.wtl-tool').forEach(function (x) { x.classList.toggle('active', x === b); }); }); });
+    document.querySelectorAll('.wtl-col').forEach(function (b) { b.addEventListener('click', function () { color = b.dataset.color; document.querySelectorAll('.wtl-col').forEach(function (x) { x.style.outline = x === b ? '3px solid #03a9f4' : ''; }); }); });
+    document.getElementById('wtl-undo-stroke').addEventListener('click', function () { shapes.pop(); redraw(); });
+    document.getElementById('wtl-draw-form').addEventListener('submit', function (e) {
+        if (!shapes.length) { e.preventDefault(); return; }
+        // zu große Bilder verkleinern
+        var max = 2400, s = Math.min(1, max / Math.max(c.width, c.height)), out = c;
+        if (s < 1) { out = document.createElement('canvas'); out.width = c.width * s; out.height = c.height * s; out.getContext('2d').drawImage(c, 0, 0, out.width, out.height); }
+        document.getElementById('wtl-draw-data').value = out.toDataURL('image/jpeg', 0.85);
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,12 @@
+<html><body style="font-family: dejavusans, sans-serif">
+<table style="border-collapse: collapse"><tr>
+{% for i in 1..2 %}
+<td style="border: 1px dashed #999; padding: 6mm; width: 85mm; text-align: center; vertical-align: top">
+    <div style="font-size: 13pt; font-weight: bold">Stromkreise &amp; Prüfprotokoll</div>
+    <div style="font-size: 10pt; margin-bottom: 2mm">{{ project.name }}</div>
+    <img src="data:image/svg+xml;base64,{{ svg64 }}" style="width: 60mm; height: 60mm">
+    <div style="font-size: 8pt; color: #555">Mit dem Handy scannen</div>
+</td>
+{% endfor %}
+</tr></table>
+</body></html>

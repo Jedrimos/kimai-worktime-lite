@@ -754,6 +754,38 @@
         <source>wtl.settings.storage</source>
         <target>Toolbox · Ablage (Ordner / WebDAV)</target>
       </trans-unit>
+      <trans-unit id="wtl188" resname="wtl.cfg.site_qr">
+        <source>wtl.cfg.site_qr</source>
+        <target>QR-Code für Verteiler (öffentlicher Nur-Lese-Link)</target>
+      </trans-unit>
+      <trans-unit id="wtl189" resname="wtl.cfg.site_zip">
+        <source>wtl.cfg.site_zip</source>
+        <target>Baustelle als ZIP herunterladen</target>
+      </trans-unit>
+      <trans-unit id="wtl190" resname="wtl.cfg.site_maint">
+        <source>wtl.cfg.site_maint</source>
+        <target>Wartung / E-Check-Fristen pro Kunde</target>
+      </trans-unit>
+      <trans-unit id="wtl191" resname="wtl.cfg.site_knowledge">
+        <source>wtl.cfg.site_knowledge</source>
+        <target>Wissen (eigene Notizen, Anschlusspläne, Tricks)</target>
+      </trans-unit>
+      <trans-unit id="wtl192" resname="wtl.cfg.site_offer">
+        <source>wtl.cfg.site_offer</source>
+        <target>Angebot aus Aufmaß (nur Gewerbe)</target>
+      </trans-unit>
+      <trans-unit id="wtl193" resname="wtl.cfg.offer_footer">
+        <source>wtl.cfg.offer_footer</source>
+        <target>Angebot: Fußtext (z. B. Bankverbindung, §19-Hinweis)</target>
+      </trans-unit>
+      <trans-unit id="wtl194" resname="wtl.cfg.ai_api_key">
+        <source>wtl.cfg.ai_api_key</source>
+        <target>KI-Foto-Import: Anthropic API-Key (bleibt auf dem Server)</target>
+      </trans-unit>
+      <trans-unit id="wtl195" resname="wtl.cfg.ai_model">
+        <source>wtl.cfg.ai_model</source>
+        <target>KI-Foto-Import: Modell</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

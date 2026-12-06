@@ -726,7 +726,10 @@ final class SiteController extends AbstractController
                 $name = bin2hex(random_bytes(12)) . '.' . $ext;
                 $file->move($dir, $name);
                 $pkind = (string) $request->request->get('kind', 'foto');
-                $pkind = \in_array($pkind, ['foto', 'zaehler', 'typenschild'], true) && $this->settings->bool('site_meters', true) ? $pkind : 'foto';
+                $pkind = \in_array($pkind, ['foto', 'vorher', 'nachher', 'zaehler', 'typenschild'], true) ? $pkind : 'foto';
+                if (\in_array($pkind, ['zaehler', 'typenschild'], true) && !$this->settings->bool('site_meters', true)) {
+                    $pkind = 'foto';
+                }
                 $meterNo = mb_substr(trim((string) $request->request->get('meter_no')), 0, 60);
                 $reading = mb_substr(trim((string) $request->request->get('reading')), 0, 60);
                 $this->repository->addPhoto($user->getId(), $id, $name, $comment !== '' ? $comment : null, $pkind, $meterNo !== '' ? $meterNo : null, $reading !== '' ? $reading : null);
@@ -760,6 +763,91 @@ final class SiteController extends AbstractController
         $response->setMaxAge(86400);
 
         return $response;
+    }
+
+    #[Route(path: '/{id}/zip', name: 'wtl_site_zip', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function zip(Request $request, int $id, \Symfony\Component\HttpKernel\HttpKernelInterface $kernel, \KimaiPlugin\WorkTimeLiteBundle\Service\MonteurRepository $monteur): Response
+    {
+        $this->denyUnless('site_zip');
+        $user = $this->getUser();
+        $project = $this->loadProject($user, $id);
+        $files = [];
+        $fetch = function (string $route, array $params) use ($kernel, $request): ?string {
+            $sub = Request::create($this->generateUrl($route, $params), 'GET', [], $request->cookies->all(), [], $request->server->all());
+            if ($request->hasSession()) {
+                $sub->setSession($request->getSession());
+            }
+            try {
+                $r = $kernel->handle($sub, \Symfony\Component\HttpKernel\HttpKernelInterface::SUB_REQUEST, false);
+            } catch (\Throwable) {
+                return null;
+            }
+
+            return $r->getStatusCode() === 200 ? (string) $r->getContent() : null;
+        };
+        $clean = static fn (string $s): string => trim(preg_replace('/[^\pL\pN _.-]+/u', '_', $s) ?? 'x', ' _');
+        $files['Uebersicht.pdf'] = $fetch('wtl_site_project_pdf', ['id' => $id]);
+        $n = 0;
+        foreach ($this->repository->sheetsForProject($user->getId(), $id) as $sh) {
+            $label = ['aufmass' => 'Aufmass', 'material' => 'Material', 'notiz' => 'Notiz', 'stueckliste' => 'Stueckliste'][$sh['kind']] ?? $sh['kind'];
+            $files[sprintf('Zettel/%02d %s %s%s.pdf', ++$n, substr((string) $sh['sheet_date'], 0, 10), $label, $sh['title'] ? ' ' . $clean((string) $sh['title']) : '')] = $fetch('wtl_site_sheet_pdf', ['sid' => $sh['id']]);
+        }
+        if ($this->settings->bool('site_circuits', true) && \count($monteur->circuits($user->getId(), $id)) > 0) {
+            $files['Stromkreisliste.pdf'] = $fetch('wtl_site_circuits_pdf', ['id' => $id]);
+            $files['Beschriftung.pdf'] = $fetch('wtl_site_labels_pdf', ['id' => $id]);
+        }
+        if ($this->settings->bool('site_tests', true)) {
+            foreach ($monteur->tests($user->getId(), $id) as $t) {
+                $files['Pruefprotokolle/' . substr((string) $t['test_date'], 0, 10) . ' Protokoll ' . $t['id'] . '.pdf'] = $fetch('wtl_test_pdf', ['tid' => $t['id']]);
+            }
+        }
+        $tmp = tempnam(sys_get_temp_dir(), 'wtlzip');
+        $zip = new \ZipArchive();
+        $zip->open($tmp, \ZipArchive::OVERWRITE);
+        foreach ($files as $name => $content) {
+            if ($content !== null && $content !== '') {
+                $zip->addFromString($name, $content);
+            }
+        }
+        if ($this->settings->bool('site_photos', true)) {
+            $dir = $this->photoDir($user->getId());
+            foreach ($this->repository->photos($user->getId(), $id) as $i => $ph) {
+                $path = $dir . '/' . basename((string) $ph['filename']);
+                if (is_file($path)) {
+                    $ext = pathinfo($path, PATHINFO_EXTENSION) ?: 'jpg';
+                    $zip->addFile($path, sprintf('Fotos/%03d %s%s.%s', $i + 1, $ph['kind'] !== 'foto' ? $ph['kind'] . ' ' : '', $clean(mb_substr((string) ($ph['comment'] ?? ''), 0, 40)), $ext));
+                }
+            }
+        }
+        $zip->close();
+        $response = new \Symfony\Component\HttpFoundation\BinaryFileResponse($tmp);
+        $response->setContentDisposition(\Symfony\Component\HttpFoundation\ResponseHeaderBag::DISPOSITION_ATTACHMENT, $clean($project->getName()) . ' ' . date('Y-m-d') . '.zip', 'Baustelle.zip');
+        $response->headers->set('Content-Type', 'application/zip');
+        $response->deleteFileAfterSend(true);
+
+        return $response;
+    }
+
+    #[Route(path: '/photo/{pid}/draw', name: 'wtl_site_photo_draw', requirements: ['pid' => '\d+'], methods: ['GET', 'POST'])]
+    public function photoDraw(Request $request, int $pid): Response
+    {
+        $this->denyUnless('site_photos');
+        $user = $this->getUser();
+        $photo = $this->repository->findPhoto($user->getId(), $pid) ?? throw $this->createNotFoundException();
+        $project = $this->loadProject($user, (int) $photo['project_id']);
+        if ($request->isMethod('POST') && $this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
+            $data = (string) $request->request->get('image');
+            if (preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $data, $m) && \strlen($m[1]) < 15_000_000) {
+                $name = bin2hex(random_bytes(12)) . '.jpg';
+                file_put_contents($this->photoDir($user->getId()) . '/' . $name, base64_decode($m[1]));
+                $comment = trim((string) $photo['comment']);
+                $this->repository->addPhoto($user->getId(), (int) $photo['project_id'], $name, ($comment !== '' ? $comment . ' ' : '') . '(markiert)', (string) ($photo['kind'] ?? 'foto'), $photo['meter_no'] ?? null, $photo['reading'] ?? null);
+            }
+
+            return $this->redirectToRoute('wtl_site_photos', ['id' => $photo['project_id']]);
+        }
+
+        return $this->render('@WorkTimeLite/site/photo_draw.html.twig', ['photo' => $photo, 'project' => $project]);
     }
 
     #[Route(path: '/photo/{pid}/{action}', name: 'wtl_site_photo_action', requirements: ['pid' => '\d+', 'action' => 'delete|comment'], methods: ['POST'])]

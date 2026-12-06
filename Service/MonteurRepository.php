@@ -47,10 +47,53 @@ final class MonteurRepository
         $c->executeStatement('CREATE TABLE IF NOT EXISTS ' . self::STOCK . ' (id INT AUTO_INCREMENT NOT NULL, user_id INT NOT NULL, text VARCHAR(200) NOT NULL, unit VARCHAR(20) DEFAULT NULL, low TINYINT(1) NOT NULL DEFAULT 0, updated_at DATETIME NOT NULL, INDEX wtl_stock_user (user_id), PRIMARY KEY(id))' . $opts);
         $c->executeStatement('CREATE TABLE IF NOT EXISTS ' . self::COMPANIONS . ' (id INT AUTO_INCREMENT NOT NULL, user_id INT NOT NULL, name VARCHAR(60) NOT NULL, UNIQUE INDEX wtl_comp_user_name (user_id, name), PRIMARY KEY(id))' . $opts);
         $c->executeStatement('CREATE TABLE IF NOT EXISTS ' . self::TESTS . ' (id INT AUTO_INCREMENT NOT NULL, user_id INT NOT NULL, project_id INT NOT NULL, test_date DATE NOT NULL, kind VARCHAR(30) NOT NULL, next_date DATE DEFAULT NULL, header_json TEXT DEFAULT NULL, data_json MEDIUMTEXT DEFAULT NULL, result VARCHAR(10) DEFAULT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, INDEX wtl_tests_user_project (user_id, project_id), INDEX wtl_tests_next (user_id, next_date), PRIMARY KEY(id))' . $opts);
+        if (\count($c->fetchFirstColumn('SHOW COLUMNS FROM ' . self::META . " LIKE 'qr_token'")) === 0) {
+            $c->executeStatement('ALTER TABLE ' . self::META . ' ADD qr_token VARCHAR(40) DEFAULT NULL, ADD UNIQUE INDEX wtl_meta_qr (qr_token)');
+        }
         if (\count($c->fetchFirstColumn('SHOW COLUMNS FROM ' . self::CIRCUITS . " LIKE 'length'")) === 0) {
             $c->executeStatement('ALTER TABLE ' . self::CIRCUITS . ' ADD length DECIMAL(8,1) DEFAULT NULL');
         }
         $this->ready = true;
+    }
+
+    // ---------- QR-Code (öffentlicher Link) ----------
+
+    public function qrToken(int $userId, int $projectId): ?string
+    {
+        $this->ensure();
+        $t = $this->connection->fetchOne('SELECT qr_token FROM ' . self::META . ' WHERE user_id = ? AND project_id = ?', [$userId, $projectId]);
+
+        return $t === false || $t === null ? null : (string) $t;
+    }
+
+    public function setQrToken(int $userId, int $projectId, ?string $token): void
+    {
+        $this->ensure();
+        $this->connection->executeStatement('INSERT INTO ' . self::META . ' (user_id, project_id, qr_token, updated_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE qr_token = VALUES(qr_token), updated_at = VALUES(updated_at)', [$userId, $projectId, $token, $this->now()]);
+    }
+
+    /**
+     * @return array{user_id: int, project_id: int}|null
+     */
+    public function byQrToken(string $token): ?array
+    {
+        $this->ensure();
+        $r = $this->connection->fetchAssociative('SELECT user_id, project_id FROM ' . self::META . ' WHERE qr_token = ?', [$token]);
+
+        return $r === false ? null : ['user_id' => (int) $r['user_id'], 'project_id' => (int) $r['project_id']];
+    }
+
+    /**
+     * Neuestes Prüfprotokoll einer Baustelle.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function latestTest(int $userId, int $projectId): ?array
+    {
+        $this->ensure();
+        $id = $this->connection->fetchOne('SELECT id FROM ' . self::TESTS . ' WHERE user_id = ? AND project_id = ? ORDER BY test_date DESC, id DESC LIMIT 1', [$userId, $projectId]);
+
+        return $id === false ? null : $this->test($userId, (int) $id);
     }
 
     // ---------- Prüfprotokolle ----------

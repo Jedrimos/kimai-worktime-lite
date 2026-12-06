@@ -92,6 +92,14 @@ final class SystemConfigurationSubscriber implements EventSubscriberInterface
         $config[] = $this->cfg('site_report')->setType(CheckboxType::class);
         $config[] = $this->cfg('site_tests')->setType(CheckboxType::class);
         $config[] = $this->cfg('site_calc')->setType(CheckboxType::class);
+        $config[] = $this->cfg('site_qr')->setType(CheckboxType::class);
+        $config[] = $this->cfg('site_zip')->setType(CheckboxType::class);
+        $config[] = $this->cfg('site_maint')->setType(CheckboxType::class);
+        $config[] = $this->cfg('site_knowledge')->setType(CheckboxType::class);
+        $config[] = $this->cfg('site_offer')->setType(CheckboxType::class);
+        $config[] = $this->cfg('offer_footer')->setType(TextareaType::class)->setOptions(['attr' => ['rows' => 3]]);
+        $config[] = $this->cfg('ai_api_key')->setType(\Symfony\Component\Form\Extension\Core\Type\PasswordType::class)->setOptions(['always_empty' => false, 'attr' => ['autocomplete' => 'off', 'placeholder' => 'sk-ant-…']]);
+        $config[] = $this->cfg('ai_model')->setType(TextType::class);
         $config[] = $this->cfg('verlegeart')->setType(ChoiceType::class)->setOptions(['choices' => array_flip(\KimaiPlugin\WorkTimeLiteBundle\Service\Electro::VERLEGEARTEN)]);
         $config[] = $this->cfg('site_packlist')->setType(CheckboxType::class);
         $config[] = $this->cfg('site_ampel')->setType(CheckboxType::class);
@@ -161,7 +169,7 @@ final class SystemConfigurationSubscriber implements EventSubscriberInterface
         // In übersichtliche Gruppen aufteilen (die Schlüssel bleiben work_time_lite.*)
         $groups = [
             'time' => '/^work_time_lite\.(input_|day_buttons|smart_begin|custom_fields|companions|site_companions|quick_create|auto_team|absence_|holiday_mode|tax_|ampel_|site_tax|site_ampel|zoll_employer)/',
-            'site' => '/^work_time_lite\.(site_today|today_stamp|site_feierabend|site_packlist|site_todos|site_photos|site_meters|site_favorites|site_templates|site_status|site_access|site_report|site_tools|site_stock|site_calc|site_search|site_share|site_undo|site_knowledge|site_maint|dictate)/',
+            'site' => '/^work_time_lite\.(site_today|today_stamp|site_feierabend|site_packlist|site_todos|site_photos|site_meters|site_favorites|site_templates|site_status|site_access|site_report|site_tools|site_stock|site_calc|site_zip|site_search|site_share|site_undo|site_knowledge|site_maint|dictate)/',
             'doku' => '/^work_time_lite\.(site_circuits|site_tests|site_qr|verlegeart|ai_|site_offer|offer_)/',
             'mobile' => '/^work_time_lite\.(mobile_nav)/',
             'close' => '/^work_time_lite\.(close_|smtp_|mail_)/',

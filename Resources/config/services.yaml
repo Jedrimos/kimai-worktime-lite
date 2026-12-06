@@ -13,3 +13,7 @@ services:
     KimaiPlugin\WorkTimeLiteBundle\Controller\:
         resource: '../../Controller'
         tags: ['controller.service_arguments']
+
+    KimaiPlugin\WorkTimeLiteBundle\Open\:
+        resource: '../../Open'
+        tags: ['controller.service_arguments']

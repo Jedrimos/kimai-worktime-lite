@@ -146,7 +146,45 @@ final class TestController extends AbstractController
             'useTests' => $this->settings->bool('site_tests', true),
             'tests' => $this->settings->bool('site_tests', true) ? $this->monteur->tests($user->getId(), $id) : [],
             'kinds' => self::KINDS,
+            'useQr' => $this->settings->bool('site_qr', true),
+            'qrToken' => $this->monteur->qrToken($user->getId(), $id),
+            'useZip' => $this->settings->bool('site_zip', true),
         ]);
+    }
+
+    private function qrSvg(string $url, int $size = 220): string
+    {
+        $renderer = new \BaconQrCode\Renderer\ImageRenderer(new \BaconQrCode\Renderer\RendererStyle\RendererStyle($size, 1), new \BaconQrCode\Renderer\Image\SvgImageBackEnd());
+
+        return (new \BaconQrCode\Writer($renderer))->writeString($url);
+    }
+
+    #[Route(path: '/{id}/qr', name: 'wtl_site_qr', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    public function qr(Request $request, int $id): Response
+    {
+        if (!$this->settings->bool('site_qr', true)) {
+            throw $this->createNotFoundException();
+        }
+        $user = $this->getUser();
+        $project = $this->project($user, $id);
+        if ($request->isMethod('POST') && $this->isCsrfTokenValid('wtl_qr', (string) $request->request->get('_token'))) {
+            $this->monteur->setQrToken($user->getId(), $id, $request->request->get('action') === 'off' ? null : bin2hex(random_bytes(16)));
+
+            return $this->redirectToRoute('wtl_site_qr', ['id' => $id]);
+        }
+        $token = $this->monteur->qrToken($user->getId(), $id);
+        $url = $token !== null ? $this->generateUrl('wtl_qr_public', ['token' => $token], \Symfony\Component\Routing\Generator\UrlGeneratorInterface::ABSOLUTE_URL) : null;
+        $data = ['project' => $project, 'token' => $token, 'url' => $url, 'svg' => $url !== null ? $this->qrSvg($url) : null];
+        if ($url !== null && $request->query->get('pdf')) {
+            $html = $this->renderView('@WorkTimeLite/qr/label_pdf.html.twig', $data + ['svg64' => base64_encode($this->qrSvg($url, 400))]);
+            $r = new Response($this->pdfConverter->convertToPdf($html, ['format' => 'A4', 'margin_top' => 10, 'margin_bottom' => 10, 'margin_left' => 10, 'margin_right' => 10]));
+            $r->headers->set('Content-Type', 'application/pdf');
+            $r->headers->set('Content-Disposition', HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_INLINE, 'QR-Verteiler.pdf'));
+
+            return $r;
+        }
+
+        return $this->render('@WorkTimeLite/qr/manage.html.twig', $data);
     }
 
     #[Route(path: '/{id}/test/new', name: 'wtl_test_new', requirements: ['id' => '\d+'], methods: ['GET'])]

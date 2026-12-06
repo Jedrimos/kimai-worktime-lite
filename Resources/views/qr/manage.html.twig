@@ -1,0 +1,28 @@
+{% extends '@WorkTimeLite/_base.html.twig' %}
+{% block page_title %}QR-Code Verteiler{% endblock %}
+{% block wtl %}
+<div class="mb-3"><a class="btn" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>Doku</a></div>
+<div class="card"><div class="card-body text-center">
+    <div class="h3">{{ project.name }}</div>
+    {% if url %}
+        <div class="my-3 d-inline-block p-2 bg-white rounded">{{ svg|raw }}</div>
+        <div class="small text-secondary text-break mb-3">{{ url }}</div>
+        <div class="d-flex gap-2 justify-content-center flex-wrap mb-3">
+            <a class="btn btn-primary" href="{{ path('wtl_site_qr', {id: project.id, pdf: 1}) }}" target="_blank"><i class="fas fa-print me-1"></i>Aufkleber drucken</a>
+            <a class="btn" href="{{ url }}" target="_blank"><i class="fas fa-eye me-1"></i>Ansehen</a>
+            <a class="btn" href="#" data-wtl-share="{{ url }}" data-wtl-name="{{ project.name }}"><i class="fas fa-share-alt"></i></a>
+        </div>
+        <div class="alert alert-info text-start small">Wer den Code scannt, sieht <b>nur</b> die Stromkreisliste und das letzte Prüfprotokoll – ohne Login, ohne Zeiten oder Preise.</div>
+        <form method="post" class="d-flex gap-2 justify-content-center">
+            <input type="hidden" name="_token" value="{{ csrf_token('wtl_qr') }}">
+            <button class="btn btn-sm" name="action" value="new"><i class="fas fa-sync me-1"></i>Neuer Code</button>
+            <button class="btn btn-sm btn-ghost-danger" name="action" value="off"><i class="fas fa-ban me-1"></i>Link abschalten</button>
+        </form>
+        <div class="form-hint mt-2">„Neuer Code“ macht alte Aufkleber ungültig.</div>
+    {% else %}
+        <p class="text-secondary my-3">Kleb einen QR-Code in den Verteiler. Wer ihn scannt (Kunde, Kollege, später du), sieht sofort die Stromkreisliste und das letzte Prüfprotokoll.</p>
+        <form method="post"><input type="hidden" name="_token" value="{{ csrf_token('wtl_qr') }}">
+            <button class="btn btn-primary btn-lg" name="action" value="new"><i class="fas fa-qrcode me-1"></i>QR-Code erstellen</button></form>
+    {% endif %}
+</div></div>
+{% endblock %}

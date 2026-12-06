@@ -51,5 +51,14 @@
         </div>
     </div>
     {% endif %}
+    {% if useQr or useZip or useMaint|default(false) %}
+    <div class="col-12">
+        <div class="d-flex gap-2 flex-wrap">
+            {% if useQr %}<a class="btn btn-lg flex-fill" href="{{ path('wtl_site_qr', {id: project.id}) }}"><i class="fas fa-qrcode me-2 text-azure"></i>QR-Code Verteiler{% if qrToken %} <span class="badge bg-azure-lt ms-1">aktiv</span>{% endif %}</a>{% endif %}
+            {% if useMaint|default(false) %}<a class="btn btn-lg flex-fill" href="{{ path('wtl_maint', {customer: project.customer.id}) }}"><i class="fas fa-calendar-check me-2 text-azure"></i>Wartung / E-Check</a>{% endif %}
+            {% if useZip %}<a class="btn btn-lg flex-fill" href="{{ path('wtl_site_zip', {id: project.id}) }}"><i class="fas fa-file-archive me-2 text-azure"></i>Alles als ZIP</a>{% endif %}
+        </div>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}
