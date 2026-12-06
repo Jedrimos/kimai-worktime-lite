@@ -14,6 +14,16 @@ Monteur-App für [Kimai](https://www.kimai.org) (ab 2.73): Baustelle, Zeiten und
 - **Werkzeug-Tracker** und **Bus-Lager** (knapp → Bestellliste).
 - **Mit wem**: Kollegen/Azubis beim Zeiteintrag antippen, Übersicht und PDF pro Person (z. B. fürs Berichtsheft).
 - **Diktieren** per Mikrofon bei Textfeldern.
+- **Suche** über alles (Artikel, Baustellen, Stromkreise, Fotos, Werkzeug, Wissen, Wartung).
+- **Rückgängig** statt Nachfragen: Gelöschtes kommt mit einem Tipp zurück.
+- **Teilen-Knopf** für PDFs (WhatsApp, Mail …), **Teillieferungen** in der Bestellliste.
+- **Fotos markieren** (Pfeil, Kreis, Text) und Vorher/Nachher.
+- **QR-Code für den Verteiler**: öffentlicher Nur-Lese-Link auf Stromkreisliste und letztes Prüfprotokoll.
+- **Baustelle als ZIP** (alle PDFs, Protokolle, Fotos).
+- **Wartung / E-Check** pro Kunde, fällig erscheint auf „Heute“.
+- **Wissen**: eigene Notizen, Anschlusspläne, Grundwissen (Aderfarben, Bad, IP …) – zusammen mit dem Rechner.
+- **KI-Foto-Import** (optional, eigener Anthropic-API-Key): Foto vom Zettel → Positionen.
+- **Angebot aus Aufmaß** mit Preisliste (nur Gewerbe-Modus, § 19 UStG-Hinweis).
 
 ## Arbeitszeit
 

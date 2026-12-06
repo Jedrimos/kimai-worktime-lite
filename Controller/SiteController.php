@@ -768,6 +768,25 @@ final class SiteController extends AbstractController
         return $response;
     }
 
+    #[Route(path: '/ai/positions', name: 'wtl_site_ai', methods: ['POST'])]
+    public function aiPositions(Request $request, \KimaiPlugin\WorkTimeLiteBundle\Service\AiImport $ai): Response
+    {
+        if (!$ai->enabled() || !$this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
+            return $this->json(['error' => 'KI-Import ist nicht eingerichtet'], 400);
+        }
+        $data = (string) $request->request->get('image');
+        if (!preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $data, $m) || \strlen($m[1]) > 7_000_000) {
+            return $this->json(['error' => 'Bild fehlt oder ist zu groß'], 400);
+        }
+        try {
+            $rows = $ai->positions($m[1], (string) $request->request->get('kind', 'material'));
+        } catch (\Throwable $e) {
+            return $this->json(['error' => mb_substr($e->getMessage(), 0, 300)], 502);
+        }
+
+        return $this->json(['rows' => $rows]);
+    }
+
     #[Route(path: '/{id}/zip', name: 'wtl_site_zip', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function zip(Request $request, int $id, \Symfony\Component\HttpKernel\HttpKernelInterface $kernel, \KimaiPlugin\WorkTimeLiteBundle\Service\MonteurRepository $monteur): Response
     {

@@ -87,6 +87,7 @@
             <input type="hidden" name="_token" value="{{ token }}">
             {{ _self.head_fields(kind, null, today, suppliers) }}
             <hr class="my-3">
+{% if canAi|default(false) %}<label class="btn btn-sm w-100 wtl-desk-auto mb-2" id="wtl-ai-btn"><i class="fas fa-camera me-1"></i><span>Foto vom Zettel → Positionen (KI)</span><input type="file" accept="image/*" class="d-none" id="wtl-ai-file" data-url="{{ path('wtl_site_ai') }}" data-kind="{{ kind }}" data-token="{{ token }}"></label>{% endif %}
             {{ _self.rows(kind, defUnit, favorites, templates) }}
             <button class="btn btn-primary w-100 wtl-desk-auto px-4"><i class="fas fa-save me-1"></i>Speichern</button>
         </div>
@@ -142,6 +143,7 @@
         <div class="card-header"><strong>Positionen hinzufügen</strong></div>
         <div class="card-body">
             <input type="hidden" name="_token" value="{{ token }}">
+{% if canAi|default(false) %}<label class="btn btn-sm w-100 wtl-desk-auto mb-2" id="wtl-ai-btn"><i class="fas fa-camera me-1"></i><span>Foto vom Zettel → Positionen (KI)</span><input type="file" accept="image/*" class="d-none" id="wtl-ai-file" data-url="{{ path('wtl_site_ai') }}" data-kind="{{ kind }}" data-token="{{ token }}"></label>{% endif %}
             {{ _self.rows(kind, defUnit, favorites, templates) }}
             <button class="btn btn-primary w-100 wtl-desk-auto px-4"><i class="fas fa-save me-1"></i>Hinzufügen</button>
         </div>
@@ -197,6 +199,27 @@
         if (ui && unit) { ui.value = unit; }
         ti.value = text;
         ti.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    var aiFile = document.getElementById('wtl-ai-file');
+    if (aiFile) {
+        aiFile.addEventListener('change', function () {
+            var file = aiFile.files[0], lbl = document.querySelector('#wtl-ai-btn span'), old = lbl.textContent;
+            if (!file) { return; }
+            lbl.textContent = 'KI liest den Zettel …';
+            var img = new Image(), url = URL.createObjectURL(file);
+            img.onload = function () {
+                var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+                c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                var fd = new FormData(); fd.append('_token', aiFile.dataset.token); fd.append('kind', aiFile.dataset.kind); fd.append('image', c.toDataURL('image/jpeg', 0.85));
+                fetch(aiFile.dataset.url, {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+                    if (j.error) { alert(j.error); return; }
+                    (j.rows || []).forEach(function (it) { var r = emptyRow(); fill(r, it.qty, it.unit, it.text); var ri = r.querySelector('[name$="[room]"]'); if (ri && it.room) { ri.value = it.room; } });
+                    lbl.textContent = (j.rows || []).length + ' Positionen übernommen – bitte prüfen'; setTimeout(function () { lbl.textContent = old; }, 5000);
+                }).catch(function () { alert('KI-Import fehlgeschlagen'); lbl.textContent = old; }).finally(function () { aiFile.value = ''; });
+            };
+            img.src = url;
+        });
     }
     document.querySelectorAll('.wtl-stdcat').forEach(function (b) {
         b.addEventListener('click', function () {
