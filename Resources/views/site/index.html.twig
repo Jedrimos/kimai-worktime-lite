@@ -92,7 +92,7 @@
         else { rows = rows.filter(function (p) { return p.status !== 'fertig' && p.status !== 'abgerechnet'; }); }
         rows.sort(function (a, b) { return (a.rank - b.rank) || a.name.localeCompare(b.name, 'de'); });
         list.innerHTML = rows.slice(0, 60).map(function (p) {
-            return '<a class="wtl-site" href="' + base.replace(/\/0$/, '/' + p.id) + '"><span class="av" style="background:' + hue(p.name) + '">' + esc(ini(p.name)) + '</span>'
+            return '<a class="wtl-site" href="' + base.replace(/\/0$/, '/' + p.id) + '"><span class="av" style="background:' + hue(p.cust || p.name) + '">' + esc(ini(p.cust || p.name)) + '</span>'
                 + '<span style="min-width:0"><div class="nm text-truncate">' + esc(p.name) + '</div><div class="small text-secondary text-truncate">' + esc(p.cust !== p.name ? p.cust : '') + (p.status ? ' <span class="st ' + p.status + '">' + esc(labels[p.status] || p.status) + '</span>' : '') + '</div></span>'
                 + '<span class="meta">' + (p.last ? p.last + '<br>' + p.total + ' h' : '') + '</span></a>';
         }).join('') || '<div class="wtl-box text-secondary text-center">' + (q ? 'Nichts gefunden. <b>Enter</b> sucht auch in Zetteln, Stromkreisen und Fotos.' : 'Hier ist noch nichts.') + '</div>';
