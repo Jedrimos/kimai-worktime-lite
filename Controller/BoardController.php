@@ -134,7 +134,7 @@ final class BoardController extends AbstractController
                 if ($te > 8) {
                     foreach ([10, 12, 14, 16, 24] as $sl) {
                         if ($te <= $sl) {
-                            $fi['slots'] = $sl;
+                            $data['opts']['slots'] = max((int) ($data['opts']['slots'] ?? 0), $sl);
                             break;
                         }
                     }

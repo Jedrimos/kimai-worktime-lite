@@ -19,7 +19,7 @@
     .vp-dev.L1 { border-top: 5px solid #8d5524; } .vp-dev.L2 { border-top: 5px solid #222; } .vp-dev.L3 { border-top: 5px solid #999; } .vp-dev.P3 { border-top: 5px solid #03a9f4; }
     .vp-small { font-size: .78rem; }
     .vp-sel { max-width: 7rem; }
-    [data-pane="sich"] .form-select-sm, [data-pane="fi"] .form-select-sm { padding: .25rem 1.3rem .25rem .45rem; background-position: right .35rem center; background-size: 10px 8px; font-size: .85rem; }
+    [data-pane="sich"] .form-select-sm, [data-pane="fi"] .form-select-sm, [data-pane="basis"] .form-select-sm { padding: .25rem 1.3rem .25rem .45rem; background-position: right .35rem center; background-size: 10px 8px; font-size: .85rem; }
     .vp-tabs .btn.btn-primary { color: #fff; }
     .vp-row .form-check-inline { margin: 0 .15rem 0 0; padding-left: 1.5rem; }
     .vp-row { gap: .35rem; }
@@ -31,6 +31,7 @@
     <form method="post" action="{{ path('wtl_board_delete', {bid: b.id}) }}" class="m-0"><input type="hidden" name="_token" value="{{ token }}"><button class="btn btn-ghost-danger btn-icon" title="Verteiler löschen (rückgängig möglich)"><i class="fas fa-trash"></i></button></form>
 </div>
 <div class="vp-tabs">
+    <button class="btn" data-tab="basis"><i class="fas fa-sliders-h me-1"></i>Grunddaten</button>
     <button class="btn" data-tab="kabel"><i class="fas fa-plug me-1"></i>Kabel <span class="badge ms-1" id="c-kabel"></span></button>
     <button class="btn" data-tab="sich"><i class="fas fa-bolt me-1"></i>Sicherungen <span class="badge ms-1" id="c-sich"></span></button>
     <button class="btn" data-tab="fi"><i class="fas fa-shield-alt me-1"></i>FI <span class="badge ms-1" id="c-fi"></span></button>
@@ -38,7 +39,33 @@
 </div>
 
 {# ---------- 1 Kabel ---------- #}
-<div data-pane="kabel">
+{# ---------- 0 Grunddaten ---------- #}
+<div data-pane="basis" class="d-none">
+    <div class="card mb-3"><div class="card-body">
+        <div class="mb-3">
+            <div class="form-label">Einspeisung</div>
+            <div class="btn-group w-100" id="vp-supply"><button type="button" class="btn" data-sup="3"><b>3~</b>&nbsp; dreiphasig</button><button type="button" class="btn" data-sup="1"><b>1~</b>&nbsp; einphasig</button></div>
+            <div class="form-hint">Bei 1~ läuft alles auf L1. Der FI darf trotzdem 4-polig sein (z. B. weil später auf 3~ umgestellt wird).</div>
+        </div>
+        <div class="mb-3">
+            <div class="form-label">Phasenschiene / Plätze je FI</div>
+            <select class="form-select" id="vp-slots">
+                <option value="">Standard: FI sitzt mit auf der Schiene (4P → 8 Plätze, 2P → 10)</option>
+                <option value="12">12er-Schiene, FI separat (z. B. Eaton EVG 12 TE)</option>
+                <option value="8">8 Plätze</option><option value="10">10 Plätze</option><option value="14">14 Plätze</option><option value="16">16 Plätze</option><option value="24">24 Plätze (2 Reihen)</option>
+            </select>
+        </div>
+        <div class="form-label">FI-Standard (für neue FIs, ändert auch alle vorhandenen)</div>
+        <div class="d-flex gap-2 flex-wrap mb-3" id="vp-deffi"></div>
+        <label class="form-check form-switch"><input type="checkbox" class="form-check-input" data-opt="rk"><span class="form-check-label fw-bold">Reihenklemmen verwenden</span></label>
+        <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="knx"><span class="form-check-label">KNX-Reserveklemme je FI-Block</span></label>
+        <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="nb"><span class="form-check-label">N-Brücke / Steckbrücken</span></label>
+        <label class="form-check mb-0"><input type="checkbox" class="form-check-input" data-opt="keep"><span class="form-check-label">Reihenfolge wie eingegeben (sonst große Sicherungen zuerst)</span></label>
+    </div></div>
+    <button type="button" class="btn btn-primary w-100" data-goto="kabel">Weiter zu den Kabeln <i class="fas fa-chevron-right ms-1"></i></button>
+</div>
+
+<div data-pane="kabel" class="d-none">
     <form id="vp-kform" class="card mb-3" autocomplete="off"><div class="card-body">
         <input type="hidden" name="id">
         <div class="row g-2">
@@ -69,23 +96,12 @@
 
 {# ---------- 3 FI ---------- #}
 <div data-pane="fi" class="d-none">
-    <div class="card mb-2"><div class="card-body py-2 d-flex align-items-center gap-2 flex-wrap">
-        <span class="fw-bold">Einspeisung</span>
-        <div class="btn-group" id="vp-supply"><button type="button" class="btn btn-sm" data-sup="3">3~ dreiphasig</button><button type="button" class="btn btn-sm" data-sup="1">1~ einphasig</button></div>
-        <span class="small text-secondary">1~: alles auf L1 – FI darf trotzdem 4-polig bleiben (für spätere 3~-Umstellung)</span>
-        <label class="form-check form-switch mb-0 ms-lg-auto"><input type="checkbox" class="form-check-input" data-opt="rk"><span class="form-check-label fw-bold">Reihenklemmen</span></label>
-    </div></div>
     <div class="alert alert-info py-2" id="vp-fi-info"></div>
     <div id="vp-filist"></div>
     <div class="d-flex gap-2 mt-2 flex-wrap">
         <button type="button" class="btn" id="vp-add-fi"><i class="fas fa-plus me-1"></i>FI</button>
         <button type="button" class="btn" id="vp-fi-auto"><i class="fas fa-magic me-1"></i>Anzahl vorschlagen</button>
     </div>
-    <div class="card mt-3"><div class="card-body">
-        <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="knx"><span class="form-check-label">KNX-Reserveklemme je FI-Block</span></label>
-        <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="nb"><span class="form-check-label">N-Brücke / Steckbrücken</span></label>
-        <label class="form-check mb-0"><input type="checkbox" class="form-check-input" data-opt="keep"><span class="form-check-label">Reihenfolge wie eingegeben (sonst große Sicherungen zuerst)</span></label>
-    </div></div>
 </div>
 
 {# ---------- 4 Plan ---------- #}
@@ -117,14 +133,15 @@
     d.floors = d.floors || ['KG', 'EG', 'OG', 'DG', 'Außen'];
     if (d.opts.keep === undefined) { d.opts.keep = true; }
     if (!d.fi.length) { d.fi = [mkFI(), mkFI()]; }
-    var tab = d.kabel.length ? (d.sich.length ? 'plan' : 'sich') : 'kabel';
+    d.opts.defFi = d.opts.defFi || {bem: 40, typ: 'A', ma: 30, pole: 4};
+    var tab = d.kabel.length ? (d.sich.length ? 'plan' : 'sich') : 'basis';
     var AMPS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
     var QS_AMP = {'1.5': 16, '2.5': 16, '4': 25, '6': 32, '10': 40, '16': 63};
     var QUICK = [['Steckdosen', 3, '1.5'], ['Licht', 3, '1.5'], ['Herd', 5, '2.5'], ['Waschmaschine', 3, '2.5'], ['Trockner', 3, '2.5'], ['Spülmaschine', 3, '2.5'], ['Backofen', 3, '2.5'], ['Rollladen', 5, '1.5'], ['Wallbox', 5, '6'], ['Durchlauferhitzer', 5, '6'], ['Außensteckdose', 3, '2.5']];
 
     function uid() { return Math.random().toString(36).slice(2, 10); }
     function one() { return d.opts.supply === '1'; }
-    function mkFI() { return {id: uid(), bem: 40, typ: 'A', ma: 30, pole: 4}; }
+    function mkFI() { var x = d.opts.defFi || {}; return {id: uid(), bem: x.bem || 40, typ: x.typ || 'A', ma: x.ma || 30, pole: x.pole || 4}; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
     function kab(id) { return d.kabel.find(function (k) { return k.id === id; }); }
     function cableStr(k) { var c = k.adern + 'x' + String(k.qs).replace('.', ','); return H.shortCable && k.typ === 'NYM-J' ? c : k.typ + ' ' + c; }
@@ -134,7 +151,8 @@
     function devLabel(s) { return s.reserve ? 'Reserve' : (s.fils ? 'FI/LS ' : '') + s.dev + (s.p3 ? ' 3P' : ''); }
     function te(s) { return s.p3 ? 3 : (s.fils ? 2 : 1); }
     // Plätze für LS hinter dem FI: frei wählbar (z. B. Eaton 1-phasig 12er-Schiene, FI separat), sonst üblich 8 bzw. 10
-    function fiMax(f) { return +f.slots || (f.pole === 4 ? 8 : 10); }
+    function fiMax(f) { return +f.slots || +d.opts.slots || (f.pole === 4 ? 8 : 10); }
+    function fiSep(f) { return !!(+f.slots || +d.opts.slots); }
     function recommend(ids) {
         var ks = ids.map(kab).filter(Boolean), q = 1.5, five = false;
         ks.forEach(function (k) { q = Math.max(q, parseFloat(k.qs) || 1.5); if (k.adern >= 5) { five = true; } });
@@ -221,7 +239,7 @@
         Object.keys(lss).sort().forEach(function (l) { add(l, lss[l]); });
         fils.forEach(function (s) { add('FI/LS-Schalter ' + s.dev + ' ' + (s.ma || 30) + 'mA Typ ' + (s.ftyp || 'A'), 1); });
         groups.forEach(function (g) {
-            add('Phasenschiene ' + (one() || g.fi.pole === 2 ? '1-phasig' : '3-phasig') + ' ' + (fiMax(g.fi) + (g.fi.slots ? 0 : g.fi.pole)) + ' TE' + (g.fi.slots ? ' (FI separat)' : ' (FI auf der Schiene)'), 1);
+            add('Phasenschiene ' + (one() || g.fi.pole === 2 ? '1-phasig' : '3-phasig') + ' ' + (fiMax(g.fi) + (fiSep(g.fi) ? 0 : g.fi.pole)) + ' TE' + (fiSep(g.fi) ? ' (FI separat)' : ' (FI auf der Schiene)'), 1);
             add('Abdeckkappe Phasenschiene (Endkappe)', 2);
             add('Abdeckkappe leere Polstelle', Math.max(0, fiMax(g.fi) - g.te));
         });
@@ -315,6 +333,14 @@
 
     // ---------- FI ----------
     document.getElementById('vp-add-fi').addEventListener('click', function () { d.fi.push(mkFI()); changed(); });
+    document.getElementById('vp-slots').addEventListener('change', function () { d.opts.slots = this.value ? +this.value : ''; changed(); });
+    document.getElementById('vp-deffi').addEventListener('change', function (e) {
+        var k = e.target.dataset.d; if (!k) { return; }
+        d.opts.defFi[k] = k === 'typ' ? e.target.value : +e.target.value;
+        d.fi.forEach(function (f) { f[k] = d.opts.defFi[k]; });
+        changed();
+    });
+    document.querySelectorAll('[data-goto]').forEach(function (b) { b.addEventListener('click', function () { tab = b.dataset.goto; render(); window.scrollTo(0, 0); }); });
     document.querySelectorAll('#vp-supply [data-sup]').forEach(function (b) { b.addEventListener('click', function () {
         d.opts.supply = b.dataset.sup;
         // FI-Polzahl bleibt wie sie ist (z. B. 4-polig, weil später auf 3~ umgestellt wird)
@@ -385,11 +411,17 @@
                 + '<select class="form-select form-select-sm" style="width:5rem" data-fi="' + f.id + '" data-f="typ">' + opt(['A', 'F', 'B', 'AC'], f.typ, function (x) { return 'Typ ' + x; }) + '</select>'
                 + '<select class="form-select form-select-sm" style="width:5.5rem" data-fi="' + f.id + '" data-f="ma">' + opt([30, 10, 100, 300], f.ma, function (x) { return x + 'mA'; }) + '</select>'
                 + '<select class="form-select form-select-sm" style="width:4.5rem" data-fi="' + f.id + '" data-f="pole">' + opt([4, 2], f.pole, function (x) { return x + 'P'; }) + '</select>'
-                + '<select class="form-select form-select-sm" style="width:7.4rem" data-fi="' + f.id + '" data-f="slots" title="Plätze für Sicherungen hinter diesem FI">' + opt(['', 4, 6, 8, 10, 12, 14, 16, 24], f.slots || '', function (x) { return x === '' ? 'Plätze: auto (' + (f.pole === 4 ? 8 : 10) + ')' : x + ' Plätze'; }) + '</select>'
+                + '<select class="form-select form-select-sm" style="width:7.4rem" data-fi="' + f.id + '" data-f="slots" title="Plätze für Sicherungen hinter diesem FI">' + opt(['', 4, 6, 8, 10, 12, 14, 16, 24], f.slots || '', function (x) { return x === '' ? 'wie Grunddaten (' + (+d.opts.slots || (f.pole === 4 ? 8 : 10)) + ')' : x + ' Plätze'; }) + '</select>'
                 + '<span class="small text-secondary ms-auto">' + (g ? g.te : 0) + '/' + fiMax(f) + ' TE</span><button class="btn btn-sm btn-ghost-danger p-1" data-delfi="' + f.id + '"><i class="fas fa-times"></i></button></div>';
         }).join('') + '</div>';
         document.querySelectorAll('[data-opt]').forEach(function (c) { c.checked = !!d.opts[c.dataset.opt]; });
         document.querySelectorAll('#vp-supply [data-sup]').forEach(function (b) { b.classList.toggle('btn-primary', (d.opts.supply || '3') === b.dataset.sup); });
+        document.getElementById('vp-slots').value = d.opts.slots ? String(d.opts.slots) : '';
+        var df = d.opts.defFi;
+        document.getElementById('vp-deffi').innerHTML = '<select class="form-select form-select-sm" style="width:5rem" data-d="bem">' + opt([25, 40, 63, 80], df.bem, function (x) { return x + 'A'; }) + '</select>'
+            + '<select class="form-select form-select-sm" style="width:5.5rem" data-d="typ">' + opt(['A', 'F', 'B', 'AC'], df.typ, function (x) { return 'Typ ' + x; }) + '</select>'
+            + '<select class="form-select form-select-sm" style="width:6rem" data-d="ma">' + opt([30, 10, 100, 300], df.ma, function (x) { return x + 'mA'; }) + '</select>'
+            + '<select class="form-select form-select-sm" style="width:5rem" data-d="pole">' + opt([4, 2], df.pole, function (x) { return x + 'P'; }) + '</select>';
         // Plan
         document.getElementById('vp-warn').innerHTML = (p.warn.length ? '<div class="alert alert-warning py-2">' + p.warn.map(esc).join('<br>') + '</div>' : '') + (p.info.length ? '<div class="alert alert-info py-2 small">' + p.info.map(esc).join('<br>') + '</div>' : '');
         var dev = function (cls, w, top, mid, bot) { return '<div class="vp-dev ' + cls + '" style="width:' + (w * 46 + (w - 1) * 2) + 'px"><span>' + esc(top) + '</span><b>' + esc(mid) + '</b><span>' + esc(bot) + '</span></div>'; };
