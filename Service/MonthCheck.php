@@ -103,33 +103,32 @@ final class MonthCheck
                 continue;
             }
 
-            // Überlappungen
-            for ($i = 1; $i < \count($work); $i++) {
-                $a = $work[$i - 1];
-                $b = $work[$i];
-                if ($a['end'] !== null && $b['begin'] < $a['end']) {
-                    $add('danger', $day, 'Überschneidung: ' . $a['begin']->format('H:i') . '–' . $a['end']->format('H:i') . ' und ' . $b['begin']->format('H:i') . '–' . ($b['end']?->format('H:i') ?? '…') . '.', $b['t']->getId());
-                }
-            }
-
-            // Summen, Pausen (Pausenfeld + Lücken zwischen Einträgen ab 15 min)
+            // Das späteste bisherige Arbeitsende deckt auch verschachtelte Buchungen ab.
             $duration = 0;
             $break = 0;
             $dayStart = $work[0]['begin'];
-            $dayEnd = null;
-            foreach ($work as $i => $e) {
-                $duration += (int) $e['t']->getDuration();
-                $break += $e['t']->getBreak();
-                if ($i > 0 && $work[$i - 1]['end'] !== null) {
-                    $gap = $e['begin']->getTimestamp() - $work[$i - 1]['end']->getTimestamp();
-                    if ($gap >= 900) {
+            $latestWork = null;
+            $hasRunningWork = false;
+            foreach ($work as $entry) {
+                $duration += (int) $entry['t']->getDuration();
+                $break += $entry['t']->getBreak();
+
+                if ($latestWork !== null) {
+                    $gap = $entry['begin']->getTimestamp() - $latestWork['end']->getTimestamp();
+                    if ($gap < 0) {
+                        $add('danger', $day, 'Überschneidung: ' . $latestWork['begin']->format('H:i') . '–' . $latestWork['end']->format('H:i') . ' und ' . $entry['begin']->format('H:i') . '–' . ($entry['end']?->format('H:i') ?? '…') . '.', $entry['t']->getId());
+                    } elseif ($gap >= 900 && !$hasRunningWork) {
                         $break += $gap;
                     }
                 }
-                if ($e['end'] !== null && ($dayEnd === null || $e['end'] > $dayEnd)) {
-                    $dayEnd = $e['end'];
+
+                if ($entry['end'] === null) {
+                    $hasRunningWork = true;
+                } elseif ($latestWork === null || $entry['end'] > $latestWork['end']) {
+                    $latestWork = $entry;
                 }
             }
+            $dayEnd = $latestWork['end'] ?? null;
 
             if ($duration > 10 * 3600) {
                 $add('warning', $day, 'Mehr als 10 Stunden Arbeitszeit (' . $this->fmt($duration) . ').', $work[0]['t']->getId());

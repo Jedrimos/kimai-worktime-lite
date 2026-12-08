@@ -38,25 +38,43 @@ final class Trash
     {
         $this->ensure();
         $this->purge();
-        $payload = [];
-        $count = 0;
-        foreach ($targets as [$table, $where]) {
-            if (!\in_array($table, self::ALLOWED, true)) {
-                continue;
+        [$count, $id] = $this->db->transactional(function (Connection $db) use ($userId, $label, $targets, $files): array {
+            $payload = [];
+            $count = 0;
+            foreach ($targets as [$table, $where]) {
+                if (!\in_array($table, self::ALLOWED, true)) {
+                    continue;
+                }
+                $where['user_id'] = $userId;
+                $cond = implode(' AND ', array_map(fn ($k) => $k . ' = ?', array_keys($where)));
+                $params = array_values($where);
+                $rows = $db->fetchAllAssociative('SELECT * FROM ' . $table . ' WHERE ' . $cond . ' FOR UPDATE', $params);
+                foreach ($rows as $row) {
+                    $payload[] = [$table, $row];
+                }
+                // Lösche nur Zeilen, die wir tatsächlich im Papierkorb sichern.
+                foreach ($rows as $row) {
+                    $count += $db->delete($table, ['id' => $row['id'], 'user_id' => $userId]);
+                }
             }
-            $where['user_id'] = $userId;
-            $cond = implode(' AND ', array_map(fn ($k) => $k . ' = ?', array_keys($where)));
-            $rows = $this->db->fetchAllAssociative('SELECT * FROM ' . $table . ' WHERE ' . $cond, array_values($where));
-            foreach ($rows as $r) {
-                $payload[] = [$table, $r];
+
+            if ($payload === []) {
+                return [0, null];
             }
-            $count += $this->db->executeStatement('DELETE FROM ' . $table . ' WHERE ' . $cond, array_values($where));
-        }
-        if ($payload !== []) {
-            $this->db->insert(self::TABLE, ['user_id' => $userId, 'label' => mb_substr($label, 0, 200), 'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE), 'files' => $files !== [] ? json_encode($files) : null, 'created_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s')]);
-            $id = (int) $this->db->lastInsertId();
-            $session = $this->requestStack->getSession();
-            $session->set('wtl_undo', ['id' => $id, 'label' => $label, 't' => time()]);
+
+            $db->insert(self::TABLE, [
+                'user_id' => $userId,
+                'label' => mb_substr($label, 0, 200),
+                'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'files' => $files !== [] ? json_encode($files, JSON_THROW_ON_ERROR) : null,
+                'created_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
+            ]);
+
+            return [$count, (int) $db->lastInsertId()];
+        });
+
+        if ($id !== null) {
+            $this->requestStack->getSession()->set('wtl_undo', ['id' => $id, 'label' => $label, 't' => time()]);
         }
 
         return $count;
@@ -65,33 +83,39 @@ final class Trash
     public function restore(int $userId, int $id): ?string
     {
         $this->ensure();
-        $row = $this->db->fetchAssociative('SELECT * FROM ' . self::TABLE . ' WHERE id = ? AND user_id = ?', [$id, $userId]);
-        if ($row === false) {
-            return null;
-        }
-        // Eltern (Zettel) vor Kindern (Positionen) wiederherstellen
-        $payload = json_decode((string) $row['payload'], true) ?: [];
-        usort($payload, fn ($a, $b) => ($a[0] === 'kimai2_wtl_site_sheets' ? 0 : 1) <=> ($b[0] === 'kimai2_wtl_site_sheets' ? 0 : 1));
-        foreach ($payload as [$table, $data]) {
-            if (\in_array($table, self::ALLOWED, true) && (int) ($data['user_id'] ?? 0) === $userId) {
-                $this->db->insert($table, $data);
+        return $this->db->transactional(function (Connection $db) use ($userId, $id): ?string {
+            $row = $db->fetchAssociative('SELECT * FROM ' . self::TABLE . ' WHERE id = ? AND user_id = ? FOR UPDATE', [$id, $userId]);
+            if ($row === false) {
+                return null;
             }
-        }
-        $this->db->delete(self::TABLE, ['id' => $id]);
 
-        return (string) $row['label'];
+            // Eltern (Zettel) vor Kindern (Positionen) wiederherstellen.
+            $payload = json_decode((string) $row['payload'], true, flags: JSON_THROW_ON_ERROR);
+            usort($payload, fn ($a, $b) => ($a[0] === 'kimai2_wtl_site_sheets' ? 0 : 1) <=> ($b[0] === 'kimai2_wtl_site_sheets' ? 0 : 1));
+            foreach ($payload as [$table, $data]) {
+                if (\in_array($table, self::ALLOWED, true) && (int) ($data['user_id'] ?? 0) === $userId) {
+                    $db->insert($table, $data);
+                }
+            }
+            $db->delete(self::TABLE, ['id' => $id, 'user_id' => $userId]);
+
+            return (string) $row['label'];
+        });
     }
 
     /** Einträge älter als 2 Tage endgültig löschen (inkl. Dateien) */
     private function purge(): void
     {
         foreach ($this->db->fetchAllAssociative('SELECT id, files FROM ' . self::TABLE . ' WHERE created_at < DATE_SUB(NOW(), INTERVAL 2 DAY)') as $r) {
+            // Eine gleichzeitig wiederhergestellte Zeile darf ihre Dateien behalten.
+            if ($this->db->delete(self::TABLE, ['id' => $r['id']]) === 0) {
+                continue;
+            }
             foreach (json_decode((string) $r['files'], true) ?: [] as $f) {
                 if (\is_string($f) && str_contains($f, '/var/data/wtl_') && is_file($f)) {
                     @unlink($f);
                 }
             }
-            $this->db->delete(self::TABLE, ['id' => $r['id']]);
         }
     }
 }
