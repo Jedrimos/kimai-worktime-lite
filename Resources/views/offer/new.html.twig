@@ -10,7 +10,7 @@
     <a class="btn" href="{{ path('wtl_site_sheet', {sid: sheet.id}) }}"><i class="fas fa-chevron-left me-1"></i>Aufmaß</a>
     <a class="btn ms-auto" href="{{ path('wtl_offer_prices') }}"><i class="fas fa-tags me-1"></i>Preisliste</a>
 </div>
-<form method="post" id="wtl-off">
+<form method="post" id="wtl-off" data-wtl-pdf data-wtl-name="Angebot.pdf">
     <input type="hidden" name="_token" value="{{ csrf_token('wtl_offer') }}">
     <div class="card mb-3"><div class="card-body">
         <input name="title" class="form-control mb-2" value="{{ sheet.title ?: project.name }}" placeholder="Betreff">

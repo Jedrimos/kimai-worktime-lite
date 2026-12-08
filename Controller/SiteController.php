@@ -40,6 +40,7 @@ final class SiteController extends AbstractController
         private readonly TimesheetRepository $timesheetRepository,
         private readonly MonteurRepository $monteur,
         private readonly Trash $trash,
+        private readonly \KimaiPlugin\WorkTimeLiteBundle\Service\BoardRepository $boardRepository,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     )
@@ -558,39 +559,89 @@ final class SiteController extends AbstractController
         $this->denyUnless('site_circuits');
         $user = $this->getUser();
         $project = $this->loadProject($user, $id);
+        $habits = $this->monteur->circuitHabits($user->getId());
         if ($request->isMethod('POST') && $this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
             $data = $this->circuitData($request);
-            if (($data['description'] ?? null) !== null || ($data['pos'] ?? null) !== null) {
+            $mode = (string) $request->request->get('mode', 'child');
+            $q = $request->request->getInt('q') ?: null;
+            $board = $data['board'] ?? '';
+            $same = array_values(array_filter($this->monteur->circuits($user->getId(), $id), fn ($r) => (string) ($r['board'] ?? '') === (string) $board));
+            if ($request->request->get('action') === 'renumber' && $q !== null) {
+                // Kinder eines FI lückenlos neu durchnummerieren (1F1, 1F2 …)
+                $kids = [];
+                foreach ($same as $r) {
+                    $p = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::parse($r['pos']);
+                    if ($p['type'] === 'child' && $p['q'] === $q) {
+                        $kids[] = $r + ['_n' => $p['n']];
+                    }
+                }
+                usort($kids, fn ($x, $y) => [$x['_n'], $x['id']] <=> [$y['_n'], $y['id']]);
+                foreach ($kids as $i => $k) {
+                    $this->monteur->updateCircuit($user->getId(), (int) $k['id'], ['pos' => ($habits['scheme'] === 'QF' ? 'Q' : '') . $q . 'F' . ($i + 1)]);
+                }
+
+                return $this->redirect($this->generateUrl('wtl_site_circuits', ['id' => $id]) . '#q' . $q);
+            }
+            if ($mode === 'q' && ($data['device'] ?? null) === null) {
+                $data['device'] = $habits['fi'];
+            }
+            if (($data['pos'] ?? null) === null) {
+                $data['pos'] = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::nextPos($same, $mode, $q, $habits['scheme']);
+            }
+            if ($mode === 'q' || ($data['description'] ?? null) !== null || ($data['device'] ?? null) !== null) {
                 $this->monteur->addCircuit($user->getId(), $id, $data);
-                $request->getSession()->set('wtl_last_board', $data['board']);
+                $request->getSession()->set('wtl_last_board', $board);
+                // gleich weiter eintragen: Formular am selben FI wieder öffnen
+                $openQ = $mode === 'q' && \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::isFi($data['device']) ? \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::parse($data['pos'])['q'] : ($mode === 'child' ? $q : null);
+                $request->getSession()->set('wtl_circuit_open', $openQ !== null || $mode === 'loose' ? ['board' => $board, 'mode' => $openQ !== null ? 'child' : 'loose', 'q' => $openQ] : null);
             }
 
-            return $this->redirectToRoute('wtl_site_circuits', ['id' => $id]);
+            return $this->redirect($this->generateUrl('wtl_site_circuits', ['id' => $id]) . ($q ? '#q' . $q : ''));
         }
         $rows = $this->monteur->circuits($user->getId(), $id);
         $va = $this->settings->string('verlegeart', 'C');
-        $boards = [];
-        foreach ($rows as $r) {
+        foreach ($rows as &$r) {
             $r['check'] = \KimaiPlugin\WorkTimeLiteBundle\Service\Electro::checkCircuit($r['device'], $r['cable'], $r['length'] !== null ? (float) $r['length'] : null, $va);
-            $boards[(string) ($r['board'] ?? '')][] = $r;
         }
-        // nächste Position vorschlagen: F + (höchste Nummer + 1)
-        $next = 'F1';
-        $max = 0;
-        foreach ($rows as $r) {
-            if (preg_match('/^([A-Za-z]*)(\d+)$/', (string) $r['pos'], $m) && (int) $m[2] >= $max) {
-                $max = (int) $m[2];
-                $next = ($m[1] !== '' ? $m[1] : 'F') . ($max + 1);
+        unset($r);
+        $structure = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::structure($rows);
+        $next = [];
+        foreach ($structure as $board => $blocks) {
+            $same = array_values(array_filter($rows, fn ($r) => (string) ($r['board'] ?? '') === (string) $board));
+            $next[$board] = ['q' => \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::nextPos($same, 'q'), 'loose' => \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::nextPos($same, 'loose')];
+            foreach ($blocks as $blk) {
+                if ($blk['q'] !== null) {
+                    $next[$board][$blk['q']] = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::nextPos($same, 'child', $blk['q'], $habits['scheme']);
+                }
             }
         }
+        $open = $request->getSession()->get('wtl_circuit_open');
+        $request->getSession()->remove('wtl_circuit_open');
 
         return $this->render('@WorkTimeLite/site/circuits.html.twig', [
             'verlegeart' => \KimaiPlugin\WorkTimeLiteBundle\Service\Electro::VERLEGEARTEN[$va] ?? $va,
             'project' => $project,
-            'boards' => $boards,
-            'nextPos' => $next,
+            'structure' => $structure,
+            'count' => \count($rows),
+            'next' => $next,
+            'habits' => $habits,
+            'open' => $open,
             'lastBoard' => (string) $request->getSession()->get('wtl_last_board', ''),
+            'planner' => $this->boardsFor($user->getId(), $id),
         ]);
+    }
+
+    /**
+     * @return array<string, int> Verteilername → Planer-ID
+     */
+    private function boardsFor(int $userId, int $projectId): array
+    {
+        $out = [];
+        foreach ($this->boardRepository->forProject($userId, $projectId) as $b) {
+            $out[(string) $b['name']] = (int) $b['id'];
+        }
+
+        return $out;
     }
 
     #[Route(path: '/circuit/{cid}/{action}', name: 'wtl_site_circuit_action', requirements: ['cid' => '\d+', 'action' => 'edit|delete'], methods: ['POST'])]
@@ -598,11 +649,26 @@ final class SiteController extends AbstractController
     {
         $user = $this->getUser();
         $pid = $this->monteur->circuitProject($user->getId(), $cid) ?? throw $this->createNotFoundException();
+        $q = null;
         if ($this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
-            $action === 'delete' ? $this->trash->delete($user->getId(), 'Stromkreis gelöscht', [['kimai2_wtl_circuits', ['id' => $cid]]]) : $this->monteur->updateCircuit($user->getId(), $cid, $this->circuitData($request));
+            if ($action === 'delete') {
+                $this->trash->delete($user->getId(), 'Stromkreis gelöscht', [['kimai2_wtl_circuits', ['id' => $cid]]]);
+            } else {
+                $data = $this->circuitData($request);
+                $move = $request->request->getInt('moveq');
+                if ($move > 0) {
+                    // an einen anderen FI hängen: nächste freie Nummer dort
+                    $board = $data['board'] ?? '';
+                    $same = array_values(array_filter($this->monteur->circuits($user->getId(), $pid), fn ($r) => (string) ($r['board'] ?? '') === (string) $board && (int) $r['id'] !== $cid));
+                    $data['pos'] = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::nextPos($same, 'child', $move, $this->monteur->circuitHabits($user->getId())['scheme']);
+                    $q = $move;
+                }
+                $this->monteur->updateCircuit($user->getId(), $cid, $data);
+                $q ??= \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::parse($data['pos'] ?? '')['q'];
+            }
         }
 
-        return $this->redirectToRoute('wtl_site_circuits', ['id' => $pid]);
+        return $this->redirect($this->generateUrl('wtl_site_circuits', ['id' => $pid]) . ($q ? '#q' . $q : ''));
     }
 
     #[Route(path: '/{id}/circuits/labels', name: 'wtl_site_labels_pdf', requirements: ['id' => '\d+'], methods: ['GET'])]

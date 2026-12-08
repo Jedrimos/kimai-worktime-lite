@@ -2,6 +2,7 @@
 {% set wtl_width = 'narrow' %}
 {% block page_title %}Baustellenberichte{% endblock %}
 {% block wtl %}
+{% if app.request.query.get('none') %}<div class="alert alert-info py-2">Am {{ app.request.query.get('none')|date('d.m.Y') }} gibt es keine Zeiteinträge auf einer Baustelle – erst die Zeit eintragen, dann den Bericht.</div>{% endif %}
 <div class="d-flex gap-2 mb-3 align-items-center">
     <a class="btn" href="{{ path('wtl_report', {month: month|date_modify('-1 month')|date('Y-m-d')}) }}"><i class="fas fa-chevron-left"></i></a>
     <div class="flex-fill text-center fw-bold">{{ month|format_date(pattern: 'MMMM yyyy', locale: 'de') }}</div>

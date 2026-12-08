@@ -86,6 +86,79 @@ final class BoardController extends AbstractController
         return $this->redirectToRoute('wtl_board', ['bid' => $this->boards->create($user->getId(), $id, $name)]);
     }
 
+    /**
+     * Bestehende Stromkreisliste eines Verteilers in den Planer holen (FI-Zuordnung bleibt erhalten).
+     */
+    #[Route(path: '/{id}/verteiler/import', name: 'wtl_board_import', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function import(Request $request, int $id): Response
+    {
+        $user = $this->guard();
+        $this->project($user, $id);
+        $name = trim((string) $request->request->get('board'));
+        if (!$this->isCsrfTokenValid('wtl_board', (string) $request->request->get('_token')) || $name === '') {
+            return $this->redirectToRoute('wtl_site_circuits', ['id' => $id]);
+        }
+        $rows = array_values(array_filter($this->monteur->circuits($user->getId(), $id), fn ($r) => (string) $r['board'] === $name));
+        $structure = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::structure($rows)[$name] ?? [];
+        $uid = fn () => substr(bin2hex(random_bytes(6)), 0, 8);
+        $data = ['kabel' => [], 'sich' => [], 'fi' => [], 'opts' => ['rk' => true, 'knx' => false, 'nb' => true, 'keep' => true], 'floors' => ['KG', 'EG', 'OG', 'DG', 'Außen']];
+        $cable = function (?string $c): array {
+            $c = (string) $c;
+            $typ = preg_match('/^([A-Z][A-Za-z0-9()\-]+)\s+\d/', $c, $m) ? $m[1] : 'NYM-J';
+            if (preg_match('/(\d+)\s*[x×]\s*([\d,\.]+)/i', $c, $m)) {
+                return [$typ, (int) $m[1], (string) (float) str_replace(',', '.', $m[2])];
+            }
+
+            return [$typ, 3, '1.5'];
+        };
+        $lss = function (?string $d): array {
+            $d = (string) $d;
+            $dev = preg_match('/([BCDK])\s*(\d+)/i', $d, $m) ? strtoupper($m[1]) . $m[2] : 'B16';
+
+            return [$dev, (bool) preg_match('/3\s*P|3-pol|3pol|dreipol/i', $d)];
+        };
+        foreach ($structure as $blk) {
+            $fiId = null;
+            if ($blk['kind'] === 'fi') {
+                $h = (string) ($blk['head']['device'] ?? 'FI 40A/0,03A');
+                $bem = preg_match('/(\d+)\s*A?\s*\//', $h, $m) ? (int) $m[1] : 40;
+                $ma = preg_match('/\/\s*0?[,\.](\d+)/', $h, $m) ? (int) round((float) ('0.' . $m[1]) * 1000) : 30;
+                $typ = preg_match('/Typ\s*([ABF]|AC)/i', $h, $m) ? strtoupper($m[1]) : 'A';
+                $fiId = $uid();
+                $data['fi'][] = ['id' => $fiId, 'bem' => \in_array($bem, [25, 40, 63, 80], true) ? $bem : 40, 'typ' => $typ, 'ma' => \in_array($ma, [10, 30, 100, 300], true) ? $ma : 30, 'pole' => 4];
+            }
+            $items = $blk['children'];
+            if ($blk['kind'] === 'fils' || $blk['kind'] === 'other') {
+                array_unshift($items, $blk['head'] + ['_fils' => true]);
+            }
+            foreach ($items as $r) {
+                $reserve = strcasecmp(trim((string) $r['description']), 'Reserve') === 0;
+                [$dev, $p3] = $lss($r['device']);
+                $s = ['id' => $uid(), 'kabel' => [], 'dev' => $dev, 'p3' => $p3, 'phase' => 'Auto', 'fils' => !empty($r['_fils']), 'reserve' => $reserve, 'fi' => $fiId, 'ma' => 30];
+                if (!$reserve) {
+                    [$typ, $adern, $qs] = $cable($r['cable']);
+                    $kid = $uid();
+                    $data['kabel'][] = ['id' => $kid, 'text' => (string) ($r['description'] ?: $r['pos']), 'room' => '', 'floor' => '', 'typ' => $typ, 'adern' => $adern, 'qs' => $qs, 'length' => $r['length'] !== null ? (float) $r['length'] : null];
+                    $s['kabel'][] = $kid;
+                }
+                $data['sich'][] = $s;
+            }
+        }
+        if ($data['fi'] === []) {
+            $data['fi'][] = ['id' => $uid(), 'bem' => 40, 'typ' => 'A', 'ma' => 30, 'pole' => 4];
+        }
+        $bid = null;
+        foreach ($this->boards->forProject($user->getId(), $id) as $b) {
+            if ((string) $b['name'] === $name) {
+                $bid = (int) $b['id'];
+            }
+        }
+        $bid ??= $this->boards->create($user->getId(), $id, $name);
+        $this->boards->save($user->getId(), $bid, $name, $data);
+
+        return $this->redirectToRoute('wtl_board', ['bid' => $bid]);
+    }
+
     #[Route(path: '/verteiler/{bid}', name: 'wtl_board', requirements: ['bid' => '\d+'], methods: ['GET'])]
     public function edit(int $bid, AiImport $ai): Response
     {
@@ -97,7 +170,7 @@ final class BoardController extends AbstractController
         }
 
         return $this->render('@WorkTimeLite/board/edit.html.twig', [
-            'b' => $b, 'project' => $b['project'], 'rooms' => $rooms, 'canAi' => $ai->enabled(),
+            'b' => $b, 'project' => $b['project'], 'rooms' => $rooms, 'canAi' => $ai->enabled(), 'habits' => $this->monteur->circuitHabits($user->getId()),
             'hasCircuits' => \count(array_filter($this->monteur->circuits($user->getId(), (int) $b['project_id']), fn ($c) => (string) $c['board'] === (string) $b['name'])) > 0,
         ]);
     }
@@ -133,7 +206,7 @@ final class BoardController extends AbstractController
                     }
                 }
                 foreach ($rows as $r) {
-                    if (!\is_array($r) || !empty($r['reserve'])) {
+                    if (!\is_array($r)) {
                         continue;
                     }
                     $this->monteur->addCircuit($user->getId(), $pid, [

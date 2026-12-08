@@ -307,7 +307,75 @@ final class MonteurRepository
     {
         $this->ensure();
 
-        return $this->connection->fetchAllAssociative('SELECT * FROM ' . self::CIRCUITS . ' WHERE user_id = ? AND project_id = ? ORDER BY board, sort, id', [$userId, $projectId]);
+        // nach Verteiler → FI (Q1) → 1F1, 1F2 … sortiert
+        return CircuitLayout::sorted($this->connection->fetchAllAssociative('SELECT * FROM ' . self::CIRCUITS . ' WHERE user_id = ? AND project_id = ? ORDER BY board, sort, id', [$userId, $projectId]));
+    }
+
+    /**
+     * Gewohnheiten aus allen bisherigen Stromkreisen des Benutzers: wie er Schutzorgane/Leitungen schreibt,
+     * welches Schutzorgan er zu welcher Leitung nimmt, wie er positioniert (1F1 oder Q1F1 …).
+     *
+     * @return array<string, mixed>
+     */
+    public function circuitHabits(int $userId): array
+    {
+        $this->ensure();
+        $rows = $this->connection->fetchAllAssociative('SELECT pos, device, cable, description FROM ' . self::CIRCUITS . ' WHERE user_id = ?', [$userId]);
+        $dev = $cab = $desc = $pair = [];
+        $fi = [];
+        $scheme = ['nF' => 0, 'QF' => 0, 'F' => 0];
+        $short = 0;
+        foreach ($rows as $r) {
+            $d = trim((string) $r['device']);
+            $c = trim((string) $r['cable']);
+            $t = trim((string) $r['description']);
+            $pos = trim((string) $r['pos']);
+            if (preg_match('/^(FI|RCD)\b/i', $d) && !preg_match('/LS/i', $d)) {
+                $fi[$d] = ($fi[$d] ?? 0) + 1;
+                continue;
+            }
+            if ($d !== '') {
+                $dev[$d] = ($dev[$d] ?? 0) + 1;
+            }
+            if ($c !== '') {
+                $cab[$c] = ($cab[$c] ?? 0) + 1;
+                $short += preg_match('/^\d+\s*[x×]/i', $c) ? 1 : -1;
+                if ($d !== '' && strcasecmp($t, 'Reserve') !== 0) {
+                    $pair[$c][$d] = ($pair[$c][$d] ?? 0) + 1;
+                }
+            }
+            if ($t !== '' && strcasecmp($t, 'Reserve') !== 0) {
+                $desc[$t] = ($desc[$t] ?? 0) + 1;
+            }
+            if (preg_match('/^\d+F\d+$/i', $pos)) {
+                ++$scheme['nF'];
+            } elseif (preg_match('/^Q\d+F\d+$/i', $pos)) {
+                ++$scheme['QF'];
+            } elseif (preg_match('/^F\d+$/i', $pos)) {
+                ++$scheme['F'];
+            }
+        }
+        arsort($dev);
+        arsort($cab);
+        arsort($desc);
+        arsort($fi);
+        arsort($scheme);
+        $cableDevice = [];
+        foreach ($pair as $c => $ds) {
+            arsort($ds);
+            $cableDevice[$c] = (string) array_key_first($ds);
+        }
+
+        return [
+            'devices' => \array_slice(array_keys($dev), 0, 8),
+            'cables' => \array_slice(array_keys($cab), 0, 8),
+            'descriptions' => \array_slice(array_keys($desc), 0, 60),
+            'cableDevice' => $cableDevice,
+            'fi' => array_key_first($fi) ?? 'FI 40A/0,03A',
+            'scheme' => array_sum($scheme) > 0 ? (string) array_key_first($scheme) : 'nF',
+            'shortCable' => $short >= 0,
+            'count' => \count($rows),
+        ];
     }
 
     /**

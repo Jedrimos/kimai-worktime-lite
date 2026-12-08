@@ -208,7 +208,9 @@ final class TestController extends AbstractController
                 $cab = Electro::parseCable($c['cable']);
                 $data[] = [
                     'pos' => (string) $c['pos'], 'description' => (string) $c['description'], 'device' => (string) $c['device'], 'cable' => (string) $c['cable'],
-                    'rcd' => $dev['rcd'] ?? false, 'rcd_type' => 'A', 'rcd_idn' => '30',
+                    'rcd' => $dev['rcd'] ?? false,
+                    'rcd_type' => preg_match('/Typ\s*([ABF]|AC|S)\b/i', (string) $c['device'], $m) ? strtoupper($m[1]) : 'A',
+                    'rcd_idn' => preg_match('/\b0[,\.](\d+)\s*A/i', (string) $c['device'], $m) ? (string) (int) round((float) ('0.' . $m[1]) * 1000) : (preg_match('/(\d+)\s*mA/i', (string) $c['device'], $m) ? $m[1] : '30'),
                     'three' => ($dev['poles'] ?? 1) === 3 || ($cab['cores'] ?? 3) >= 5,
                 ];
             }

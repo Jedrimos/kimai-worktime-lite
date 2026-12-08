@@ -42,7 +42,7 @@ document.addEventListener('click', function (e) {
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
             return navigator.share({ files: [file], title: name });
         }
-        window.open(URL.createObjectURL(blob), '_blank');
+        if (window.wtlPdfView && window.matchMedia('(max-width: 991.98px)').matches) { window.wtlPdfView(blob, name); } else { window.open(URL.createObjectURL(blob), '_blank'); }
     }).catch(function (err) { b.classList.remove('disabled'); if (!err || err.name !== 'AbortError') { if (url) { window.open(url, '_blank'); } } });
 });
 </script>

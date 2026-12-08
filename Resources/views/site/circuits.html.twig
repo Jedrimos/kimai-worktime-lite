@@ -1,65 +1,177 @@
 {% extends '@WorkTimeLite/_base.html.twig' %}
 {% set wtl_width = 'narrow' %}
 {% block page_title %}Stromkreisliste{% endblock %}
+{% macro row(r, token, fis) %}
+    <details class="list-group-item py-2 wtl-c-row" id="c{{ r.id }}">
+        <summary class="d-flex gap-2 align-items-center" style="list-style:none;cursor:pointer">
+            <span class="fw-bold" style="min-width:2.8rem">{{ r.pos }}</span>
+            <span class="badge {{ r.description|lower == 'reserve' ? 'bg-secondary-lt' : 'bg-azure-lt' }}" style="min-width:3.6rem">{{ r.device ?: '–' }}</span>
+            <span class="flex-fill">{{ r.description }}{% if r.cable or r.length %}<br><small class="text-secondary">{{ r.cable }}{% if r.length %} · {{ r.length|number_format(1, ',', '')|trim('0', 'right')|trim(',', 'right') }} m{% endif %}</small>{% endif %}
+                {% if r.check.status == 'fail' or r.check.status == 'warn' %}<br><small class="{{ r.check.status == 'fail' ? 'text-danger' : 'text-warning' }}"><i class="fas fa-exclamation-triangle me-1"></i>{{ r.check.notes|join(' · ') }}</small>{% endif %}
+            </span>
+            {% if r.check.status == 'ok' and r.device %}<i class="fas fa-check-circle text-azure" title="Querschnitt passt{{ r.check.du ? ', ΔU ' ~ r.check.du|round(1) ~ ' %' }}"></i>{% endif %}
+            <i class="fas fa-pen text-secondary small"></i>
+        </summary>
+        <form method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'edit'}) }}" class="row g-2 mt-2">
+            <input type="hidden" name="_token" value="{{ token }}">
+            <input type="hidden" name="board" value="{{ r.board }}">
+            <div class="col-4"><label class="form-label small mb-0">Pos.</label><input type="text" name="pos" class="form-control form-control-sm" value="{{ r.pos }}"></div>
+            <div class="col-8"><label class="form-label small mb-0">Schutz</label><input type="text" name="device" class="form-control form-control-sm" value="{{ r.device }}" list="wtl-devices"></div>
+            <div class="col-12"><input type="text" name="description" class="form-control form-control-sm" value="{{ r.description }}" placeholder="Was hängt dran?" list="wtl-desc"></div>
+            <div class="col-7"><input type="text" name="cable" class="form-control form-control-sm" value="{{ r.cable }}" list="wtl-cables" placeholder="Leitung"></div>
+            <div class="col-5"><input type="text" name="length" class="form-control form-control-sm" inputmode="decimal" value="{{ r.length }}" placeholder="Länge m"></div>
+            {% if fis|length > 0 %}<div class="col-12"><select name="moveq" class="form-select form-select-sm"><option value="">An anderen FI hängen …</option>{% for q in fis %}<option value="{{ q }}">→ Q{{ q }}</option>{% endfor %}</select></div>{% endif %}
+            <div class="col-8"><button class="btn btn-sm btn-primary w-100">Speichern</button></div>
+            <div class="col-4"><button class="btn btn-sm btn-ghost-danger w-100" formaction="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'delete'}) }}"><i class="fas fa-trash"></i></button></div>
+        </form>
+    </details>
+{% endmacro %}
 {% block wtl %}
 {% set token = csrf_token('wtl_site') %}
-<div class="d-flex gap-2 mb-3">
+<style>
+    .wtl-fi { border-left: 4px solid #03a9f4; }
+    .wtl-fi-head { background: rgba(3,169,244,.08); }
+    .wtl-fils { border-left: 4px solid #7e57c2; }
+    .wtl-chip { border: 1px solid var(--tblr-border-color); border-radius: 1rem; padding: .2rem .6rem; background: var(--tblr-bg-surface); font-size: .85rem; }
+    .wtl-chip.on { background: #03a9f4; border-color: #03a9f4; color: #fff; }
+    #wtl-add .form-control, #wtl-add .form-select { font-size: 1rem; }
+</style>
+<div class="d-flex gap-2 mb-3 flex-wrap">
     <a class="btn" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>Doku</a>
-    {% if boards|length > 0 %}<a class="btn btn-primary ms-auto" href="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a>{% endif %}
+    {% if count > 0 %}
+        <a class="btn ms-auto" href="{{ path('wtl_site_labels_pdf', {id: project.id}) }}" target="_blank" title="Beschriftung"><i class="fas fa-tags"></i></a>
+        <a class="btn btn-primary" href="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a>
+    {% endif %}
 </div>
-<form method="post" class="card mb-3" autocomplete="off">
-    <div class="card-body">
-        <input type="hidden" name="_token" value="{{ token }}">
-        <div class="row g-2">
-            <div class="col-8"><input type="text" name="board" class="form-control" placeholder="Verteiler (z. B. UV EG)" value="{{ lastBoard }}" list="wtl-boards"></div>
-            <div class="col-4"><input type="text" name="pos" class="form-control" placeholder="Pos." value="{{ nextPos }}"></div>
-            <div class="col-5"><input type="text" name="device" class="form-control" placeholder="B16 / FI 40/0,03" list="wtl-devices"></div>
-            <div class="col-7"><input type="text" name="cable" class="form-control" placeholder="Leitung (NYM-J 3x1,5)" list="wtl-cables"></div>
-            <div class="col-8"><input type="text" name="description" class="form-control" placeholder="Was hängt dran? (Küche Steckdosen)" data-wtl-dictate></div>
-            <div class="col-4"><input type="text" name="length" class="form-control" inputmode="decimal" placeholder="Länge m"></div>
-            <div class="col-12"><button class="btn btn-primary w-100"><i class="fas fa-plus me-1"></i>Stromkreis hinzufügen</button></div>
+
+{% for board, blocks in structure %}
+    {% set fis = blocks|filter(b => b.q is not null and b.kind == 'fi')|map(b => b.q) %}
+    <div class="card mb-3" data-board="{{ board }}">
+        <div class="card-header py-2 d-flex align-items-center gap-2">
+            <strong><i class="fas fa-th me-2"></i>{{ board ?: 'Ohne Verteiler' }}</strong>
+            {% if planner[board] is defined %}<a class="btn btn-sm ms-auto" href="{{ path('wtl_board', {bid: planner[board]}) }}"><i class="fas fa-th-large me-1"></i>Planer</a>
+            {% elseif board %}<form method="post" action="{{ path('wtl_board_import', {id: project.id}) }}" class="ms-auto m-0"><input type="hidden" name="_token" value="{{ csrf_token('wtl_board') }}"><input type="hidden" name="board" value="{{ board }}"><button class="btn btn-sm" title="Als Verteilerplan ansehen (Grafik, Stückliste)"><i class="fas fa-th-large me-1"></i>Als Plan</button></form>{% endif %}
         </div>
-        <datalist id="wtl-boards">{% for b, rows in boards %}{% if b %}<option value="{{ b }}">{% endif %}{% endfor %}</datalist>
-        <datalist id="wtl-devices">{% for d in ['B10','B13','B16','B20','B25','C16','C32','B16 3-pol.','FI 40/0,03 A','FI 40/0,03 B','FI/LS B16 0,03','SPD Typ 1+2','Hauptschalter'] %}<option value="{{ d }}">{% endfor %}</datalist>
-        <datalist id="wtl-cables">{% for c in ['NYM-J 3x1,5','NYM-J 3x2,5','NYM-J 5x1,5','NYM-J 5x2,5','NYM-J 5x4','NYM-J 5x6','NYM-J 5x10','NYY-J 5x16','J-Y(St)Y 2x2x0,8'] %}<option value="{{ c }}">{% endfor %}</datalist>
-    </div>
-</form>
-<div class="form-hint mb-2">Check: Schutzorgan ≤ Belastbarkeit (Verlegeart {{ verlegeart }}, ohne Häufung/Temperatur) und Spannungsfall ≤ 3 % mit Länge. Verlegeart in den Plugin-Einstellungen.</div>
-{% for board, rows in boards %}
-    <div class="card mb-3">
-        <div class="card-header py-2"><strong><i class="fas fa-th me-2"></i>{{ board ?: 'Ohne Verteiler' }}</strong><span class="badge ms-auto">{{ rows|length }}</span></div>
-        <div class="list-group list-group-flush">
-            {% for r in rows %}
-                <details class="list-group-item py-2">
-                    <summary class="d-flex gap-2 align-items-center" style="list-style:none;cursor:pointer">
-                        <span class="fw-bold" style="min-width:3rem">{{ r.pos }}</span>
-                        <span class="badge bg-blue-lt" style="min-width:4.5rem">{{ r.device }}</span>
-                        <span class="flex-fill">{{ r.description }}<br><small class="text-secondary">{{ r.cable }}{% if r.length %} · {{ r.length|number_format(1, ',', '')|trim('0', 'right')|trim(',', 'right') }} m{% endif %}</small>
-                            {% if r.check.status == 'fail' or r.check.status == 'warn' %}<br><small class="{{ r.check.status == 'fail' ? 'text-danger' : 'text-warning' }}"><i class="fas fa-exclamation-triangle me-1"></i>{{ r.check.notes|join(' · ') }}</small>{% endif %}
-                            {% if not r.device and r.check.recommend %}<br><small class="text-secondary">Vorschlag: {{ r.check.recommend }}</small>{% endif %}
-                        </span>
-                        {% if r.check.status == 'ok' and r.device %}<i class="fas fa-check-circle text-success" title="Querschnitt passt{{ r.check.du ? ', ΔU ' ~ r.check.du|round(1) ~ ' %' }}"></i>{% endif %}
-                        <i class="fas fa-pen text-secondary small"></i>
-                    </summary>
-                    <form method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'edit'}) }}" class="row g-2 mt-2">
-                        <input type="hidden" name="_token" value="{{ token }}">
-                        <div class="col-8"><input type="text" name="board" class="form-control form-control-sm" value="{{ r.board }}" placeholder="Verteiler"></div>
-                        <div class="col-4"><input type="text" name="pos" class="form-control form-control-sm" value="{{ r.pos }}"></div>
-                        <div class="col-5"><input type="text" name="device" class="form-control form-control-sm" value="{{ r.device }}" list="wtl-devices"></div>
-                        <div class="col-7"><input type="text" name="cable" class="form-control form-control-sm" value="{{ r.cable }}" list="wtl-cables"></div>
-                        <div class="col-8"><input type="text" name="description" class="form-control form-control-sm" value="{{ r.description }}"></div>
-                        <div class="col-4"><input type="text" name="length" class="form-control form-control-sm" inputmode="decimal" value="{{ r.length }}" placeholder="Länge m"></div>
-                        <div class="col-8"><button class="btn btn-sm btn-primary w-100">Speichern</button></div>
-                    </form>
-                    <form method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'delete'}) }}" class="text-end mt-1">
-                        <input type="hidden" name="_token" value="{{ token }}">
-                        <button class="btn btn-sm btn-ghost-danger"><i class="fas fa-trash me-1"></i>Löschen</button>
-                    </form>
-                </details>
-            {% endfor %}
+        {% for blk in blocks %}
+            {% if blk.kind == 'fi' %}
+                <div class="wtl-fi" id="q{{ blk.q }}">
+                    <div class="list-group list-group-flush">
+                        {% if blk.head %}
+                            <div class="wtl-fi-head">{{ _self.row(blk.head, token, []) }}</div>
+                        {% else %}
+                            <div class="list-group-item py-2 wtl-fi-head text-secondary"><b>Q{{ blk.q }}</b> · FI fehlt in der Liste</div>
+                        {% endif %}
+                        {% for r in blk.children %}{{ _self.row(r, token, fis|filter(q => q != blk.q)) }}{% endfor %}
+                    </div>
+                    <div class="d-flex gap-2 px-3 py-2 align-items-center">
+                        <button type="button" class="btn btn-sm btn-primary flex-fill wtl-open" data-board="{{ board }}" data-mode="child" data-q="{{ blk.q }}" data-pos="{{ next[board][blk.q] }}"><i class="fas fa-plus me-1"></i>Sicherung an Q{{ blk.q }} <span class="opacity-75 ms-1">({{ next[board][blk.q] }})</span></button>
+                        {% if blk.children|length > 1 %}
+                            <form method="post" class="m-0"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="action" value="renumber"><input type="hidden" name="board" value="{{ board }}"><input type="hidden" name="q" value="{{ blk.q }}">
+                                <button class="btn btn-sm" title="Lücken schließen: {{ blk.q }}F1, {{ blk.q }}F2 …"><i class="fas fa-sort-numeric-down"></i></button></form>
+                        {% endif %}
+                    </div>
+                    <div class="wtl-slot" data-slot="{{ board }}|child|{{ blk.q }}"></div>
+                </div>
+            {% elseif blk.kind == 'fils' or blk.kind == 'other' %}
+                <div class="wtl-fils list-group list-group-flush" id="q{{ blk.q }}">{{ _self.row(blk.head, token, []) }}{% for r in blk.children %}{{ _self.row(r, token, []) }}{% endfor %}</div>
+            {% else %}
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item py-1 small text-secondary">ohne FI</div>
+                    {% for r in blk.children %}{{ _self.row(r, token, fis) }}{% endfor %}
+                </div>
+            {% endif %}
+            {% if not loop.last %}<div style="height:6px"></div>{% endif %}
+        {% endfor %}
+        <div class="card-footer d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm wtl-open" data-board="{{ board }}" data-mode="q" data-kind="fi" data-pos="{{ next[board].q }}"><i class="fas fa-plus me-1"></i>FI ({{ next[board].q }})</button>
+            <button type="button" class="btn btn-sm wtl-open" data-board="{{ board }}" data-mode="q" data-kind="fils" data-pos="{{ next[board].q }}"><i class="fas fa-plus me-1"></i>FI/LS ({{ next[board].q }})</button>
+            <button type="button" class="btn btn-sm wtl-open" data-board="{{ board }}" data-mode="loose" data-pos="{{ next[board].loose }}"><i class="fas fa-plus me-1"></i>ohne FI</button>
         </div>
+        <div class="wtl-slot" data-slot="{{ board }}|q|"></div>
+        <div class="wtl-slot" data-slot="{{ board }}|loose|"></div>
     </div>
-{% else %}
-    <div class="text-secondary text-center py-3">Noch keine Stromkreise.</div>
 {% endfor %}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="fw-bold mb-2">{{ structure|length ? 'Weiterer Verteiler' : 'Ersten Verteiler anlegen' }}</div>
+        <div class="input-group">
+            <input type="text" class="form-control" id="wtl-newboard" placeholder="z. B. UV EG" value="{{ structure|length ? '' : lastBoard }}" list="wtl-boards">
+            <button type="button" class="btn btn-primary" id="wtl-newboard-btn"><i class="fas fa-plus me-1"></i>mit Q1 (FI)</button>
+        </div>
+        <div class="form-hint mt-1">Legt den Verteiler mit dem ersten FI an – danach einfach „Sicherung an Q1“ tippen.</div>
+    </div>
+</div>
+<div class="form-hint mb-2">Check: Schutzorgan ≤ Belastbarkeit (Verlegeart {{ verlegeart }}) und Spannungsfall ≤ 3 % mit Länge.</div>
+
+{# ---------- ein Formular für alles, wird unter den getippten Knopf geschoben ---------- #}
+<form method="post" id="wtl-add" class="card-body border-top d-none" autocomplete="off" style="background:var(--tblr-bg-surface-secondary, #f6f8fb)">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <input type="hidden" name="board"><input type="hidden" name="mode"><input type="hidden" name="q"><input type="hidden" name="pos">
+    <div class="d-flex align-items-center mb-2"><b id="wtl-add-title"></b><button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" id="wtl-add-close"><i class="fas fa-times"></i></button></div>
+    <div data-for="child loose fils">
+        <input type="text" name="description" class="form-control mb-2" placeholder="Was hängt dran? (z. B. Steckdosen Küche)" list="wtl-desc" data-wtl-dictate>
+        <div class="d-flex flex-wrap gap-1 mb-2" id="wtl-cable-chips">{% for c in habits.cables|default([])|merge(habits.shortCable ? ['3x1,5','3x2,5','5x1,5','5x2,5','5x6'] : ['NYM-J 3x1,5','NYM-J 3x2,5','NYM-J 5x1,5','NYM-J 5x2,5','NYM-J 5x6'])|slice(0, 12)|reduce((acc, x) => x in acc ? acc : acc|merge([x]), [])|slice(0, 7) %}<button type="button" class="wtl-chip" data-cable="{{ c }}">{{ c }}</button>{% endfor %}</div>
+    </div>
+    <div class="row g-2 mb-2">
+        <div class="col-7"><input type="text" name="device" class="form-control" placeholder="Schutz" list="wtl-devices" id="wtl-dev"></div>
+        <div class="col-5" data-for="child loose fils"><input type="text" name="cable" class="form-control" placeholder="Leitung" list="wtl-cables" id="wtl-cab"></div>
+    </div>
+    <div class="d-flex flex-wrap gap-1 mb-2" id="wtl-dev-chips"></div>
+    <div class="row g-2 mb-2" data-for="child loose fils">
+        <div class="col-5"><input type="text" name="length" class="form-control" inputmode="decimal" placeholder="Länge m"></div>
+        <div class="col-7"><button type="button" class="btn w-100" id="wtl-reserve"><i class="fas fa-ban me-1"></i>Reserve</button></div>
+    </div>
+    <button class="btn btn-primary w-100 btn-lg" id="wtl-add-btn"></button>
+</form>
+<datalist id="wtl-boards">{% for b in structure|keys %}{% if b %}<option value="{{ b }}">{% endif %}{% endfor %}</datalist>
+<datalist id="wtl-devices">{% for d in habits.devices|merge(['B10','B13','B16','B20','B25','B32','C16','B16 3-pol.', habits.fi, 'FI 40A/0,03A Typ B', 'FI/LS B16 0,03A', 'FI/LS B10 0,03A', 'SPD Typ 1+2', 'Hauptschalter']) %}<option value="{{ d }}">{% endfor %}</datalist>
+<datalist id="wtl-cables">{% for c in habits.cables|merge(['3x1,5','3x2,5','5x1,5','5x2,5','5x4','5x6','5x10','NYY-J 5x16','J-Y(St)Y 2x2x0,8']) %}<option value="{{ c }}">{% endfor %}</datalist>
+<datalist id="wtl-desc">{% for d in habits.descriptions %}<option value="{{ d }}">{% endfor %}</datalist>
+<script>
+(function () {
+    var H = {{ habits|json_encode|raw }}, form = document.getElementById('wtl-add'), dev = document.getElementById('wtl-dev'), cab = document.getElementById('wtl-cab'), devAuto = true;
+    var LS = (H.devices || []).filter(function (d) { return !/FI|RCD/i.test(d); }).concat(['B10', 'B13', 'B16', 'B20', 'B25', 'B32']).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, 7);
+    var FI = [H.fi || 'FI 40A/0,03A', 'FI 63A/0,03A', 'FI 40A/0,03A Typ B'].filter(function (d, i, a) { return a.indexOf(d) === i; });
+    var FILS = ['FI/LS B16 0,03A', 'FI/LS B10 0,03A', 'FI/LS B20 0,03A', 'FI/LS C16 0,03A'];
+    function chips(list) { document.getElementById('wtl-dev-chips').innerHTML = list.map(function (d) { return '<button type="button" class="wtl-chip' + (d === dev.value ? ' on' : '') + '" data-dev="' + d.replace(/"/g, '&quot;') + '">' + d + '</button>'; }).join(''); }
+    function open(o) {
+        var kind = o.mode === 'q' ? (o.kind || 'fi') : o.mode;
+        var slot = document.querySelector('[data-slot="' + CSS.escape(o.board + '|' + o.mode + '|' + (o.mode === 'child' ? o.q : '')) + '"]');
+        if (!slot) { return; }
+        slot.appendChild(form); form.classList.remove('d-none');
+        form.board.value = o.board; form.mode.value = o.mode; form.q.value = o.q || ''; form.pos.value = '';
+        form.querySelectorAll('[data-for]').forEach(function (el) { el.classList.toggle('d-none', el.dataset.for.split(' ').indexOf(kind) < 0); });
+        document.getElementById('wtl-add-title').textContent = kind === 'fi' ? 'Neuer FI ' + o.pos : kind === 'fils' ? 'Neuer FI/LS ' + o.pos : (kind === 'child' ? 'Sicherung ' + o.pos + ' an Q' + o.q : 'Sicherung ' + o.pos + ' ohne FI');
+        document.getElementById('wtl-add-btn').innerHTML = '<i class="fas fa-plus me-1"></i>' + o.pos + ' anlegen';
+        form.description.value = ''; form.length.value = ''; cab.value = ''; devAuto = true;
+        dev.value = kind === 'fi' ? FI[0] : kind === 'fils' ? FILS[0] : '';
+        chips(kind === 'fi' ? FI : kind === 'fils' ? FILS : LS);
+        document.querySelectorAll('#wtl-cable-chips .wtl-chip').forEach(function (c) { c.classList.remove('on'); });
+        setTimeout(function () { form.scrollIntoView({behavior: 'smooth', block: 'center'}); if (kind !== 'fi') { form.description.focus({preventScroll: true}); } }, 50);
+    }
+    document.querySelectorAll('.wtl-open').forEach(function (b) { b.addEventListener('click', function () { open({board: b.dataset.board, mode: b.dataset.mode, q: b.dataset.q, kind: b.dataset.kind, pos: b.dataset.pos}); }); });
+    document.getElementById('wtl-add-close').addEventListener('click', function () { form.classList.add('d-none'); });
+    // Leitung gewählt → Schutzorgan so, wie du es sonst immer nimmst
+    function setCable(v) {
+        cab.value = v;
+        document.querySelectorAll('#wtl-cable-chips .wtl-chip').forEach(function (c) { c.classList.toggle('on', c.dataset.cable === v); });
+        if (devAuto && form.mode.value !== 'q') {
+            var d = (H.cableDevice || {})[v];
+            if (!d) { var m = v.match(/(\d+)\s*[x×]\s*([\d,\.]+)/i), qs = m ? parseFloat(m[2].replace(',', '.')) : 0, five = m && +m[1] >= 5; d = qs >= 6 ? 'B32' : qs >= 4 ? 'B25' : qs >= 2.5 ? (five ? 'B16 3-pol.' : 'B20') : 'B16'; }
+            dev.value = d; chips(LS.indexOf(d) < 0 ? [d].concat(LS) : LS);
+        }
+    }
+    document.getElementById('wtl-cable-chips').addEventListener('click', function (e) { var c = e.target.closest('[data-cable]'); if (c) { setCable(c.dataset.cable); } });
+    cab.addEventListener('change', function () { setCable(cab.value); });
+    document.getElementById('wtl-dev-chips').addEventListener('click', function (e) { var c = e.target.closest('[data-dev]'); if (c) { dev.value = c.dataset.dev; devAuto = false; chips(Array.from(document.querySelectorAll('#wtl-dev-chips [data-dev]')).map(function (x) { return x.dataset.dev; })); } });
+    dev.addEventListener('input', function () { devAuto = false; });
+    document.getElementById('wtl-reserve').addEventListener('click', function () { form.description.value = 'Reserve'; if (!dev.value) { dev.value = 'B16'; } form.requestSubmit ? form.requestSubmit() : form.submit(); });
+    document.getElementById('wtl-newboard-btn').addEventListener('click', function () {
+        var n = document.getElementById('wtl-newboard').value.trim(); if (!n) { document.getElementById('wtl-newboard').focus(); return; }
+        form.board.value = n; form.mode.value = 'q'; form.q.value = ''; form.pos.value = 'Q1'; dev.value = FI[0]; form.description.value = ''; cab.value = ''; form.submit();
+    });
+    {% if open %}open({board: {{ open.board|json_encode|raw }}, mode: {{ open.mode|json_encode|raw }}, q: {{ open.q|json_encode|raw }}, pos: {{ (open.mode == 'child' ? next[open.board][open.q]|default('') : next[open.board].loose|default(''))|json_encode|raw }}});{% endif %}
+})();
+</script>
 {% endblock %}

@@ -194,9 +194,7 @@ final class ReportController extends AbstractController
         $groups = $this->dayGroups($user, $date);
         $pid = $request->query->getInt('project', (int) array_key_first($groups));
         if (!isset($groups[$pid])) {
-            $this->flashError('An dem Tag gibt es keine Einträge auf dieser Baustelle.');
-
-            return $this->redirectToRoute('wtl_report', ['month' => $date->format('Y-m-01')]);
+            return $this->redirectToRoute('wtl_report', ['month' => $date->format('Y-m-01'), 'none' => $date->format('Y-m-d')]);
         }
         $data = $this->build($user, $groups[$pid]['project'], $date, $groups[$pid]['entries']);
 

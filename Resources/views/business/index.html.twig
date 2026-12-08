@@ -41,7 +41,7 @@
     <div class="col-lg-7">
         <div class="card">
             <div class="card-header py-2 d-flex"><strong>Monate</strong><a class="ms-auto btn btn-sm" href="{{ path('wtl_business_csv', {year: year}) }}"><i class="fas fa-file-csv me-1"></i>EÜR als CSV</a></div>
-            <table class="table table-sm card-table table-vcenter mb-0">
+            <div class="table-responsive"><table class="table table-sm card-table table-vcenter mb-0">
                 <thead><tr><th>Monat</th><th class="text-end">Einnahmen</th><th class="text-end">Ausgaben</th><th class="text-end">Fahrten</th><th class="text-end">Ergebnis</th></tr></thead>
                 <tbody>
                 {% set mn = ['', 'Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'] %}
@@ -50,7 +50,7 @@
                 {% endif %}{% else %}{% endfor %}
                 {% if income == 0 and expense == 0 and trip == 0 %}<tr><td colspan="5" class="text-secondary">Noch nichts in {{ year }}.</td></tr>{% endif %}
                 </tbody>
-            </table>
+            </table></div>
         </div>
     </div>
     <div class="col-lg-5">

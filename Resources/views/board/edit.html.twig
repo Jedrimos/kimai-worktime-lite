@@ -77,7 +77,8 @@
     <div class="card mt-3"><div class="card-body">
         <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="rk"><span class="form-check-label">Reihenklemmen mit planen</span></label>
         <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="knx"><span class="form-check-label">KNX-Reserveklemme je FI-Block</span></label>
-        <label class="form-check mb-0"><input type="checkbox" class="form-check-input" data-opt="nb"><span class="form-check-label">N-Brücke / Steckbrücken</span></label>
+        <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="nb"><span class="form-check-label">N-Brücke / Steckbrücken</span></label>
+        <label class="form-check mb-0"><input type="checkbox" class="form-check-input" data-opt="keep"><span class="form-check-label">Reihenfolge wie eingegeben (sonst große Sicherungen zuerst)</span></label>
     </div></div>
 </div>
 
@@ -103,10 +104,12 @@
 <script>
 (function () {
     var SAVE = {{ path('wtl_board_save', {bid: b.id})|json_encode|raw }}, AI = {{ path('wtl_board_ai')|json_encode|raw }}, TOKEN = {{ token|json_encode|raw }};
+    var H = {{ habits|json_encode|raw }};
     var d = {{ (b.data ?: {})|json_encode|raw }};
     if (Array.isArray(d) || !d) { d = {}; }
     d.kabel = d.kabel || []; d.sich = d.sich || []; d.fi = d.fi || []; d.opts = d.opts || {rk: true, knx: false, nb: true};
     d.floors = d.floors || ['KG', 'EG', 'OG', 'DG', 'Außen'];
+    if (d.opts.keep === undefined) { d.opts.keep = true; }
     if (!d.fi.length) { d.fi = [mkFI(), mkFI()]; }
     var tab = d.kabel.length ? (d.sich.length ? 'plan' : 'sich') : 'kabel';
     var AMPS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
@@ -117,7 +120,9 @@
     function mkFI() { return {id: uid(), bem: 40, typ: 'A', ma: 30, pole: 4}; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
     function kab(id) { return d.kabel.find(function (k) { return k.id === id; }); }
-    function cableStr(k) { return k.typ + ' ' + k.adern + 'x' + String(k.qs).replace('.', ','); }
+    function cableStr(k) { var c = k.adern + 'x' + String(k.qs).replace('.', ','); return H.shortCable && k.typ === 'NYM-J' ? c : k.typ + ' ' + c; }
+    function fiLabel(f) { return 'FI ' + f.bem + 'A/' + String(f.ma / 1000).replace('.', ',') + 'A' + (f.typ !== 'A' ? ' Typ ' + f.typ : ''); }
+    function childPos(q, n) { return (H.scheme === 'QF' ? 'Q' : '') + q + 'F' + n; }
     function kLabel(k) { return k.text + (k.room && k.text.indexOf(k.room) < 0 ? ' ' + k.room : ''); }
     function devLabel(s) { return s.reserve ? 'Reserve' : (s.fils ? 'FI/LS ' : '') + s.dev + (s.p3 ? ' 3P' : ''); }
     function te(s) { return s.p3 ? 3 : (s.fils ? 2 : 1); }
@@ -125,6 +130,8 @@
     function recommend(ids) {
         var ks = ids.map(kab).filter(Boolean), q = 1.5, five = false;
         ks.forEach(function (k) { q = Math.max(q, parseFloat(k.qs) || 1.5); if (k.adern >= 5) { five = true; } });
+        var k0 = ks[0], hk = k0 ? (H.cableDevice || {})[cableStr(k0)] || (H.cableDevice || {})['NYM-J ' + k0.adern + 'x' + String(k0.qs).replace('.', ',')] : null;
+        if (hk && /^[BCDK]\s*\d+/i.test(hk)) { return {dev: hk.match(/^([BCDK])\s*(\d+)/i)[1].toUpperCase() + hk.match(/^[BCDK]\s*(\d+)/i)[1], p3: /3\s*P|3-pol/i.test(hk) || (five && q >= 2.5)}; }
         var a = QS_AMP[String(q)] || 16;
         return {dev: 'B' + a, p3: five && q >= 2.5};
     }
@@ -136,12 +143,14 @@
         d.sich.forEach(function (s) { (s.reserve ? res : s.fils ? fils : normal).push(s); });
         var amp = function (s) { return parseInt(String(s.dev).replace(/\D/g, ''), 10) || 16; };
         var key = function (s, f) { var k = kab(s.kabel[0]); return k ? (f === 'r' ? k.floor + '/' + k.room : k.floor) : ''; };
-        normal.sort(function (a, b) { return (te(b) - te(a)) || (amp(b) - amp(a)); });
+        if (d.opts.keep) { normal.sort(function (a, b) { return d.sich.indexOf(a) - d.sich.indexOf(b); }); } else { normal.sort(function (a, b) { return (te(b) - te(a)) || (amp(b) - amp(a)); }); }
         var roomFI = {}, floorFI = {};
         if (!groups.length && normal.length) { warn.push('Kein FI angelegt – alle Sicherungen hängen in der Luft.'); }
         normal.forEach(function (s) {
             if (!groups.length) { return; }
             var t = te(s), cand = groups.map(function (g, i) { return {g: g, i: i}; }).filter(function (x) { return x.g.te + t <= fiMax(x.g.fi); }), z;
+            var pin = s.fi ? cand.find(function (x) { return x.g.fi.id === s.fi; }) : null;
+            if (pin) { cand = [pin]; }
             if (cand.length) {
                 z = cand.map(function (x) { var sc = 0; if (roomFI[key(s, 'r')] && roomFI[key(s, 'r')].indexOf(x.i) >= 0) { sc += 1000; } if (floorFI[key(s, 'f')] && floorFI[key(s, 'f')].indexOf(x.i) >= 0) { sc += 100; } sc += x.g.te / fiMax(x.g.fi) * 50; return {i: x.i, s: sc}; }).sort(function (a, b) { return a.s - b.s; })[0].i;
             } else {
@@ -155,7 +164,8 @@
         });
         res.forEach(function (s) {
             if (!groups.length) { return; }
-            var z = groups.findIndex(function (g) { return fiMax(g.fi) - g.te >= 1; });
+            var z = groups.findIndex(function (g) { return s.fi && g.fi.id === s.fi && fiMax(g.fi) - g.te >= 1; });
+            if (z < 0) { z = groups.findIndex(function (g) { return fiMax(g.fi) - g.te >= 1; }); }
             if (z < 0) { warn.push('Kein Platz für Reserveplatz.'); return; }
             groups[z].items.push({s: s, ph: '—'}); groups[z].te += 1;
         });
@@ -164,10 +174,11 @@
         var rows = [];
         groups.forEach(function (g, gi) {
             var n = 0;
+            rows.push({pos: 'Q' + (gi + 1), device: fiLabel(g.fi), ph: '', text: '', cable: '', length: null, head: true, fi: gi});
             g.items.forEach(function (it) {
-                it.pos = 'Q' + (gi + 1) + 'F' + (++n);
+                it.pos = childPos(gi + 1, ++n);
                 var ks = it.s.kabel.map(kab).filter(Boolean);
-                if (it.s.reserve) { rows.push({pos: it.pos, device: '', ph: '', text: 'Reserve', cable: '', length: null, reserve: true, fi: gi}); return; }
+                if (it.s.reserve) { rows.push({pos: it.pos, device: it.s.dev || 'B16', ph: '', text: 'Reserve', cable: '', length: null, reserve: true, fi: gi}); return; }
                 if (!ks.length) { rows.push({pos: it.pos, device: devLabel(it.s), ph: it.ph, text: '–', cable: '', length: null, fi: gi}); }
                 ks.forEach(function (k) { rows.push({pos: it.pos, device: devLabel(it.s), ph: it.ph, text: kLabel(k), cable: cableStr(k), length: k.length || null, fi: gi}); });
             });
@@ -176,7 +187,7 @@
             var pos = 'Q' + (groups.length + i + 1), ks = s.kabel.map(kab).filter(Boolean);
             s._pos = pos;
             if (!ks.length) { rows.push({pos: pos, device: devLabel(s), ph: '', text: '–', cable: '', length: null}); }
-            ks.forEach(function (k) { rows.push({pos: pos, device: devLabel(s) + ' ' + (s.ma || 30) + 'mA', ph: s.phase && s.phase !== 'Auto' ? s.phase : 'L1', text: kLabel(k), cable: cableStr(k), length: k.length || null}); });
+            ks.forEach(function (k) { rows.push({pos: pos, device: 'FI/LS ' + s.dev + ' ' + String((s.ma || 30) / 1000).replace('.', ',') + 'A', ph: s.phase && s.phase !== 'Auto' ? s.phase : 'L1', text: kLabel(k), cable: cableStr(k), length: k.length || null}); });
         });
         return {groups: groups, fils: fils, warn: warn, rows: rows, bom: bom(groups, fils, res)};
     }
@@ -278,6 +289,7 @@
         if (el.dataset.f === 'fils') { s.fils = el.checked; if (s.fils) { s.p3 = false; } }
         if (el.dataset.f === 'phase') { s.phase = el.value; }
         if (el.dataset.f === 'ma') { s.ma = +el.value; }
+        if (el.dataset.f === 'fi') { s.fi = el.value || null; }
         changed();
     });
     function unassigned() { return d.kabel.filter(function (k) { return !d.sich.some(function (s) { return s.kabel.indexOf(k.id) >= 0; }); }); }
@@ -331,6 +343,7 @@
                 + '<label class="form-check form-check-inline mb-0 vp-small"><input type="checkbox" class="form-check-input" data-s="' + s.id + '" data-f="p3"' + (s.p3 ? ' checked' : '') + '>3P</label>'
                 + '<label class="form-check form-check-inline mb-0 vp-small"><input type="checkbox" class="form-check-input" data-s="' + s.id + '" data-f="fils"' + (s.fils ? ' checked' : '') + '>FI/LS</label>'
                 + (s.fils ? '<select class="form-select form-select-sm" style="width:5rem" data-s="' + s.id + '" data-f="ma">' + opt([30, 10, 100, 300], s.ma || 30, function (x) { return x + 'mA'; }) + '</select>' : '')
+                + (!s.fils ? '<select class="form-select form-select-sm" style="width:5.2rem" data-s="' + s.id + '" data-f="fi" title="An welchen FI"><option value="">FI auto</option>' + d.fi.map(function (f, fi) { return '<option value="' + f.id + '"' + (s.fi === f.id ? ' selected' : '') + '>an Q' + (fi + 1) + '</option>'; }).join('') + '</select>' : '')
                 + (!s.p3 ? '<select class="form-select form-select-sm" style="width:4.8rem" data-s="' + s.id + '" data-f="phase">' + opt(['Auto', 'L1', 'L2', 'L3'], s.phase || 'Auto') + '</select>' : '')
                 + '<span class="ms-auto"></span>' + (off ? '<button class="btn btn-sm btn-ghost-warning p-1" data-act="rec" data-s="' + s.id + '" title="Empfehlung übernehmen">→ ' + r.dev + (r.p3 ? ' 3P' : '') + '</button>' : '')
                 + '<button class="btn btn-sm btn-ghost-danger p-1" data-act="dels" data-s="' + s.id + '"><i class="fas fa-times"></i></button>'
@@ -353,12 +366,12 @@
         document.getElementById('vp-warn').innerHTML = p.warn.length ? '<div class="alert alert-warning py-2">' + p.warn.map(esc).join('<br>') + '</div>' : '';
         var dev = function (cls, w, top, mid, bot) { return '<div class="vp-dev ' + cls + '" style="width:' + (w * 46 + (w - 1) * 2) + 'px"><span>' + esc(top) + '</span><b>' + esc(mid) + '</b><span>' + esc(bot) + '</span></div>'; };
         document.getElementById('vp-board').innerHTML = p.groups.map(function (g, gi) {
-            var h = dev('fi', g.fi.pole === 4 ? 2 : 1, 'Q' + (gi + 1), 'FI ' + g.fi.bem + 'A', g.fi.ma + 'mA ' + g.fi.typ);
+            var h = dev('fi', g.fi.pole === 4 ? 2 : 1, 'Q' + (gi + 1), 'FI ' + g.fi.bem + 'A', g.fi.ma + 'mA Typ ' + g.fi.typ);
             g.items.forEach(function (x) { var k = x.s.kabel.map(kab).filter(Boolean)[0]; h += x.s.reserve ? dev('res', 1, x.pos, 'Res.', '') : dev(x.ph === '3P' ? 'P3' : x.ph, te(x.s), x.pos, x.s.dev, k ? (k.room || k.text).slice(0, 10) : ''); });
             for (var i = g.te; i < fiMax(g.fi); i++) { h += dev('empty', 1, '', '', ''); }
             return '<div class="vp-rail">' + h + '</div>';
         }).join('') + (p.fils.length ? '<div class="vp-rail">' + p.fils.map(function (s) { var k = s.kabel.map(kab).filter(Boolean)[0]; return dev('fi', 2, s._pos, 'FI/LS ' + s.dev, k ? (k.room || k.text).slice(0, 12) : ''); }).join('') + '</div>' : '') || '<div class="text-secondary">Noch nichts zu zeigen.</div>';
-        document.getElementById('vp-table').innerHTML = p.rows.map(function (r) { return '<tr' + (r.reserve ? ' class="text-secondary"' : '') + '><td class="fw-bold text-nowrap">' + esc(r.pos) + '</td><td class="text-nowrap">' + esc(r.device) + '</td><td>' + esc(r.ph) + '</td><td>' + esc(r.text) + '</td><td class="text-nowrap small">' + esc(r.cable) + (r.length ? ' · ' + r.length + ' m' : '') + '</td></tr>'; }).join('');
+        document.getElementById('vp-table').innerHTML = p.rows.map(function (r) { return '<tr' + (r.reserve ? ' class="text-secondary"' : r.head ? ' style="background:rgba(3,169,244,.1)"' : '') + '><td class="fw-bold text-nowrap">' + esc(r.pos) + '</td><td class="text-nowrap">' + esc(r.device) + '</td><td>' + esc(r.ph) + '</td><td>' + esc(r.text) + '</td><td class="text-nowrap small">' + esc(r.cable) + (r.length ? ' · ' + r.length + ' m' : '') + '</td></tr>'; }).join('');
         document.getElementById('vp-bom').innerHTML = p.bom.map(function (b) { return '<div class="list-group-item d-flex py-2"><b style="width:3rem">' + b.qty + '×</b><span>' + esc(b.label) + '</span></div>'; }).join('') || '<div class="list-group-item text-secondary">–</div>';
     }
     document.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab = b.dataset.tab; render(); window.scrollTo(0, 0); }); });
