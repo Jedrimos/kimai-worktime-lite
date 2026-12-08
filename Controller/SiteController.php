@@ -585,6 +585,23 @@ final class SiteController extends AbstractController
             if ($mode === 'q' && ($data['device'] ?? null) === null) {
                 $data['device'] = $habits['fi'];
             }
+            // vergessene Sicherung dazwischen einfügen: alle danach rutschen eins weiter
+            $after = $request->request->getInt('insert_after');
+            if ($after > 0 && $mode === 'child' && $q !== null) {
+                foreach ($same as $r) {
+                    if ((int) $r['id'] === $after) {
+                        $p0 = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::parse($r['pos']);
+                        $useQ = stripos(trim((string) $r['pos']), 'Q') === 0;
+                        foreach ($same as $o) {
+                            $po = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::parse($o['pos']);
+                            if ($po['type'] === 'child' && $po['q'] === $q && $po['n'] > $p0['n']) {
+                                $this->monteur->updateCircuit($user->getId(), (int) $o['id'], ['pos' => ($useQ ? 'Q' : '') . $q . 'F' . ($po['n'] + 1)]);
+                            }
+                        }
+                        $data['pos'] = ($useQ ? 'Q' : '') . $q . 'F' . ($p0['n'] + 1);
+                    }
+                }
+            }
             if (($data['pos'] ?? null) === null) {
                 $data['pos'] = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::nextPos($same, $mode, $q, $habits['scheme']);
             }
@@ -644,13 +661,43 @@ final class SiteController extends AbstractController
         return $out;
     }
 
-    #[Route(path: '/circuit/{cid}/{action}', name: 'wtl_site_circuit_action', requirements: ['cid' => '\d+', 'action' => 'edit|delete'], methods: ['POST'])]
+    #[Route(path: '/circuit/{cid}/{action}', name: 'wtl_site_circuit_action', requirements: ['cid' => '\d+', 'action' => 'edit|delete|up|down'], methods: ['POST'])]
     public function circuitAction(Request $request, int $cid, string $action): Response
     {
         $user = $this->getUser();
         $pid = $this->monteur->circuitProject($user->getId(), $cid) ?? throw $this->createNotFoundException();
         $q = null;
         if ($this->isCsrfTokenValid('wtl_site', (string) $request->request->get('_token'))) {
+            if ($action === 'up' || $action === 'down') {
+                // mit dem Nachbarn am selben FI die Nummer tauschen
+                $all = $this->monteur->circuits($user->getId(), $pid);
+                $me = null;
+                foreach ($all as $r) {
+                    if ((int) $r['id'] === $cid) {
+                        $me = $r;
+                    }
+                }
+                if ($me !== null) {
+                    $pm = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::parse($me['pos']);
+                    $q = $pm['q'];
+                    $sib = [];
+                    foreach ($all as $r) {
+                        $pr = \KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::parse($r['pos']);
+                        if ((string) $r['board'] === (string) $me['board'] && $pr['type'] === $pm['type'] && $pr['q'] === $pm['q']) {
+                            $sib[] = $r + ['_n' => $pr['n']];
+                        }
+                    }
+                    usort($sib, fn ($a, $b) => [$a['_n'], $a['id']] <=> [$b['_n'], $b['id']]);
+                    $i = array_search($cid, array_map(fn ($r) => (int) $r['id'], $sib), true);
+                    $j = $action === 'up' ? $i - 1 : $i + 1;
+                    if ($i !== false && isset($sib[$j])) {
+                        $this->monteur->updateCircuit($user->getId(), $cid, ['pos' => $sib[$j]['pos']]);
+                        $this->monteur->updateCircuit($user->getId(), (int) $sib[$j]['id'], ['pos' => $me['pos']]);
+                    }
+                }
+
+                return $this->redirect($this->generateUrl('wtl_site_circuits', ['id' => $pid]) . '#c' . $cid);
+            }
             if ($action === 'delete') {
                 $this->trash->delete($user->getId(), 'Stromkreis gelöscht', [['kimai2_wtl_circuits', ['id' => $cid]]]);
             } else {

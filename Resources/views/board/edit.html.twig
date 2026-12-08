@@ -23,6 +23,16 @@
     .vp-tabs .btn.btn-primary { color: #fff; }
     .vp-row .form-check-inline { margin: 0 .15rem 0 0; padding-left: 1.5rem; }
     .vp-row { gap: .35rem; }
+    .vp-card { display: flex; gap: .8rem; align-items: stretch; padding: .75rem; border: 1px solid var(--tblr-border-color); border-radius: .6rem; background: var(--tblr-bg-surface); height: 100%; }
+    .vp-card.vp-res { align-items: center; opacity: .8; }
+    .vp-mod { flex: 0 0 auto; width: 54px; min-height: 76px; border-radius: 6px; background: #f8f9fa; color: #1d273b; border: 1px solid #c9ced6; border-top: 6px solid #9aa0a6; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 4px 2px; font-size: .7rem; box-shadow: inset 0 -10px 0 rgba(0,0,0,.04); }
+    .vp-mod b { font-size: 1rem; line-height: 1; }
+    .vp-mod.wide { width: 74px; }
+    .vp-mod.L1 { border-top-color: #8d5524; } .vp-mod.L2 { border-top-color: #222; } .vp-mod.L3 { border-top-color: #9e9e9e; } .vp-mod.P3 { border-top-color: #03a9f4; }
+    .vp-mod.fils { background: #e3f4fd; border-color: #03a9f4; }
+    .vp-mod.res { background: transparent; color: var(--tblr-secondary); border-style: dashed; border-top-width: 1px; }
+    .vp-devsel { width: 5.2rem; font-weight: 700; }
+    .vp-seg .btn { min-height: 0 !important; padding: .2rem .6rem; }
 </style>
 <div class="d-flex gap-2 mb-2 align-items-center flex-wrap">
     <a class="btn" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>Doku</a>
@@ -315,13 +325,24 @@
         var s = d.sich.find(function (x) { return x.id === b.dataset.s; });
         if (b.dataset.act === 'unk' && s) { s.kabel = s.kabel.filter(function (id) { return id !== b.dataset.k; }); changed(); }
         if (b.dataset.act === 'dels' && s) { d.sich = d.sich.filter(function (x) { return x !== s; }); changed(); }
-        if (b.dataset.act === 'rec' && s) { var r = recommend(s.kabel); s.dev = r.dev; s.p3 = r.p3; changed(); }
+        if ((b.dataset.act === 'up' || b.dataset.act === 'down') && s) {
+            var pp = compute(), grp = null;
+            pp.groups.forEach(function (g) { var l = g.items.map(function (x) { return x.s; }); if (l.indexOf(s) >= 0) { grp = l; } });
+            if (!grp && pp.fils.indexOf(s) >= 0) { grp = pp.fils; }
+            if (grp) {
+                var j = grp.indexOf(s) + (b.dataset.act === 'up' ? -1 : 1), o = grp[j];
+                if (o) { var a1 = d.sich.indexOf(s), a2 = d.sich.indexOf(o); d.sich[a1] = o; d.sich[a2] = s; d.opts.keep = true; if (!s.fils) { s.fi = s.fi || (pp.groups.find(function (g) { return g.items.some(function (x) { return x.s === s; }); }) || {fi: {}}).fi.id || null; } changed(); }
+            }
+        }
+        if (b.dataset.act === 'addto') { newSich([], {fi: b.dataset.fi}); d.opts.keep = true; changed(); }
+        if (b.dataset.act === 'rec' && s) { var r = recommend(s.kabel); s.dev = r.dev; s.p3 = r.p3 && !one(); changed(); }
+        if (b.dataset.seg && s) { var v = b.dataset.v === '1'; if (b.dataset.seg === 'p3') { s.p3 = v; if (v) { s.fils = false; } } else { s.fils = v; if (v) { s.p3 = false; } } changed(); }
     });
     paneS.addEventListener('change', function (e) {
         var el = e.target;
         if (el.dataset.assign) { var k = el.dataset.assign; if (el.value === 'new') { newSich([k]); } else if (el.value) { var s0 = d.sich.find(function (x) { return x.id === el.value; }); s0.kabel.push(k); } changed(); return; }
         var s = d.sich.find(function (x) { return x.id === el.dataset.s; }); if (!s) { return; }
-        if (el.dataset.f === 'char' || el.dataset.f === 'amp') { var row = el.closest('[data-row]'); s.dev = row.querySelector('[data-f=char]').value + row.querySelector('[data-f=amp]').value; }
+        if (el.dataset.f === 'dev') { s.dev = el.value; }
         if (el.dataset.f === 'p3') { s.p3 = el.checked; if (s.p3) { s.fils = false; } }
         if (el.dataset.f === 'fils') { s.fils = el.checked; if (s.fils) { s.p3 = false; } }
         if (el.dataset.f === 'phase') { s.phase = el.value; }
@@ -386,21 +407,51 @@
         document.getElementById('vp-unassigned').innerHTML = un.length ? '<div class="card"><div class="card-header d-flex"><h3 class="card-title flex-fill">Ohne Sicherung (' + un.length + ')</h3><button class="btn btn-sm btn-primary" id="vp-auto"><i class="fas fa-magic me-1"></i>Jedem eine eigene</button></div>'
             + un.map(function (k) { return '<div class="vp-row"><div class="flex-fill">' + esc(kLabel(k)) + '<div class="small text-secondary">' + esc(cableStr(k)) + '</div></div><select class="form-select form-select-sm vp-sel" data-assign="' + k.id + '"><option value="">→ zu …</option><option value="new">neue Sicherung</option>' + d.sich.filter(function (s) { return !s.reserve; }).map(function (s, i) { return '<option value="' + s.id + '">' + (i + 1) + ': ' + esc(devLabel(s)) + ' ' + esc(s.kabel.map(kab).filter(Boolean).map(function (x) { return x.text; }).join(', ').slice(0, 20)) + '</option>'; }).join('') + '</select></div>'; }).join('') + '</div>'
             : (d.kabel.length ? '<div class="alert alert-success py-2"><i class="fas fa-check me-1"></i>Alle Kabel haben eine Sicherung.</div>' : '');
-        document.getElementById('vp-slist').innerHTML = '<div class="card">' + (d.sich.map(function (s, i) {
-            if (s.reserve) { return '<div class="vp-row" data-row><span class="badge bg-secondary-lt">' + (i + 1) + '</span><span class="flex-fill text-secondary">Reserveplatz</span><button class="btn btn-sm btn-ghost-danger p-1" data-act="dels" data-s="' + s.id + '"><i class="fas fa-times"></i></button></div>'; }
-            var ch = String(s.dev).charAt(0), a = String(s.dev).replace(/\D/g, ''), r = recommend(s.kabel), off = s.kabel.length && (r.dev !== s.dev || r.p3 !== !!s.p3);
-            return '<div class="vp-row flex-wrap" data-row><span class="badge bg-azure-lt">' + (i + 1) + '</span>'
-                + '<select class="form-select form-select-sm" style="width:3.4rem" data-s="' + s.id + '" data-f="char">' + opt(['B', 'C', 'D', 'K'], ch) + '</select>'
-                + '<select class="form-select form-select-sm" style="width:4.4rem" data-s="' + s.id + '" data-f="amp">' + opt(AMPS, a) + '</select>'
-                + '<label class="form-check form-check-inline mb-0 vp-small"><input type="checkbox" class="form-check-input" data-s="' + s.id + '" data-f="p3"' + (s.p3 ? ' checked' : '') + '>3P</label>'
-                + '<label class="form-check form-check-inline mb-0 vp-small"><input type="checkbox" class="form-check-input" data-s="' + s.id + '" data-f="fils"' + (s.fils ? ' checked' : '') + '>FI/LS</label>'
-                + (s.fils ? '<select class="form-select form-select-sm" style="width:5rem" data-s="' + s.id + '" data-f="ma">' + opt([30, 10, 100, 300], s.ma || 30, function (x) { return x + 'mA'; }) + '</select>' : '')
-                + (!s.fils ? '<select class="form-select form-select-sm" style="width:5.2rem" data-s="' + s.id + '" data-f="fi" title="An welchen FI"><option value="">FI auto</option>' + d.fi.map(function (f, fi) { return '<option value="' + f.id + '"' + (s.fi === f.id ? ' selected' : '') + '>an Q' + (fi + 1) + '</option>'; }).join('') + '</select>' : '')
-                + (!s.p3 && !one() ? '<select class="form-select form-select-sm" style="width:4.8rem" data-s="' + s.id + '" data-f="phase">' + opt(['Auto', 'L1', 'L2', 'L3'], s.phase || 'Auto') + '</select>' : '')
-                + '<span class="ms-auto"></span>' + (off ? '<button class="btn btn-sm btn-ghost-warning p-1" data-act="rec" data-s="' + s.id + '" title="Empfehlung übernehmen">→ ' + r.dev + (r.p3 ? ' 3P' : '') + '</button>' : '')
-                + '<button class="btn btn-sm btn-ghost-danger p-1" data-act="dels" data-s="' + s.id + '"><i class="fas fa-times"></i></button>'
-                + '<div class="w-100">' + (s.kabel.map(kab).filter(Boolean).map(function (k) { return '<span class="vp-chip">' + esc(kLabel(k)) + ' <span class="text-secondary">' + esc(cableStr(k)) + '</span><button data-act="unk" data-s="' + s.id + '" data-k="' + k.id + '">×</button></span>'; }).join('') || '<span class="small text-secondary">leer – Kabel oben zuordnen</span>') + '</div></div>';
-        }).join('') || '<div class="card-body text-secondary">Noch keine Sicherungen.</div>') + '</div>';
+        var DEVS = ['B6', 'B10', 'B13', 'B16', 'B20', 'B25', 'B32', 'B40', 'B50', 'B63', 'C6', 'C10', 'C13', 'C16', 'C20', 'C25', 'C32', 'C40', 'D16', 'K16'];
+        var fiPos = {}, p0 = compute(); p0.groups.forEach(function (g) { g.items.forEach(function (x) { fiPos[x.s.id] = x.pos; }); }); p0.fils.forEach(function (x) { fiPos[x.id] = x._pos; });
+        var card = function (s, i, sib) {
+            var pos = fiPos[s.id] || (i + 1), k = sib ? sib.indexOf(s) : -1;
+            var mv = sib && sib.length > 1 ? '<div class="d-flex flex-column gap-1 align-self-start"><button class="btn btn-sm btn-ghost-secondary p-1" data-act="up" data-s="' + s.id + '"' + (k <= 0 ? ' disabled' : '') + ' title="nach vorne"><i class="fas fa-chevron-up"></i></button><button class="btn btn-sm btn-ghost-secondary p-1" data-act="down" data-s="' + s.id + '"' + (k >= sib.length - 1 ? ' disabled' : '') + ' title="nach hinten"><i class="fas fa-chevron-down"></i></button></div>' : '';
+            if (s.reserve) {
+                return '<div class="col-12 col-xl-6"><div class="vp-card vp-res"><div class="vp-mod res"><span>' + esc(pos) + '</span><b>Res.</b><span>frei</span></div>'
+                    + '<div class="flex-fill"><div class="fw-bold">Reserveplatz</div><div class="small text-secondary">bleibt frei für später</div></div>'
+                    + mv + '<button class="btn btn-sm btn-ghost-danger" data-act="dels" data-s="' + s.id + '" title="Entfernen"><i class="fas fa-times"></i></button></div></div>';
+            }
+            var r = recommend(s.kabel), off = s.kabel.length && (r.dev !== s.dev || r.p3 !== !!s.p3), devs = DEVS.indexOf(s.dev) < 0 ? [s.dev].concat(DEVS) : DEVS;
+            var ph = s.p3 ? 'P3' : one() ? 'L1' : (s.phase && s.phase !== 'Auto' ? s.phase : '');
+            var seg = function (f, val, list) { return '<div class="btn-group btn-group-sm vp-seg">' + list.map(function (o) { return '<button type="button" class="btn' + (String(val) === String(o[0]) ? ' btn-primary' : '') + '" data-seg="' + f + '" data-v="' + o[0] + '" data-s="' + s.id + '">' + o[1] + '</button>'; }).join('') + '</div>'; };
+            return '<div class="col-12 col-xl-6"><div class="vp-card">'
+                + '<div class="vp-mod ' + ph + (s.p3 ? ' wide' : '') + (s.fils ? ' fils' : '') + '"><span>' + esc(pos) + '</span><b>' + esc(s.dev) + '</b><span>' + (s.fils ? 'FI/LS' : s.p3 ? '3~' : '1~') + '</span></div>'
+                + '<div class="flex-fill" style="min-width:0">'
+                +   '<div class="d-flex flex-wrap gap-1 mb-2">' + (s.kabel.map(kab).filter(Boolean).map(function (k) { return '<span class="vp-chip">' + esc(kLabel(k)) + ' <span class="opacity-75">' + esc(cableStr(k)) + '</span><button data-act="unk" data-s="' + s.id + '" data-k="' + k.id + '" title="Kabel lösen">×</button></span>'; }).join('') || '<span class="small text-secondary">noch kein Kabel – oben zuordnen</span>') + '</div>'
+                +   '<div class="d-flex flex-wrap gap-2 align-items-center">'
+                +     '<select class="form-select form-select-sm vp-devsel" data-s="' + s.id + '" data-f="dev" title="Schutzorgan">' + opt(devs, s.dev) + '</select>'
+                +     (one() ? '' : seg('p3', s.p3 ? 1 : 0, [[0, '1~'], [1, '3~']]))
+                +     seg('fils', s.fils ? 1 : 0, [[0, 'LS'], [1, 'FI/LS']])
+                +     (s.fils ? '<select class="form-select form-select-sm" style="width:5.4rem" data-s="' + s.id + '" data-f="ma">' + opt([30, 10, 100, 300], s.ma || 30, function (x) { return x + ' mA'; }) + '</select>'
+                           : '<select class="form-select form-select-sm" style="width:6.2rem" data-s="' + s.id + '" data-f="fi" title="An welchen FI">' + '<option value="">FI: auto</option>' + d.fi.map(function (f, fi) { return '<option value="' + f.id + '"' + (s.fi === f.id ? ' selected' : '') + '>an Q' + (fi + 1) + '</option>'; }).join('') + '</select>')
+                +     (!s.p3 && !one() ? '<select class="form-select form-select-sm" style="width:5.6rem" data-s="' + s.id + '" data-f="phase" title="Phase">' + opt(['Auto', 'L1', 'L2', 'L3'], s.phase || 'Auto', function (x) { return x === 'Auto' ? 'Ph. auto' : x; }) + '</select>' : '')
+                +   '</div>'
+                +   (off ? '<button class="btn btn-sm btn-outline-warning mt-2" data-act="rec" data-s="' + s.id + '"><i class="fas fa-lightbulb me-1"></i>Vorschlag: ' + r.dev + (r.p3 ? ' 3~' : '') + ' übernehmen</button>' : '')
+                + '</div>'
+                + mv + '<button class="btn btn-sm btn-ghost-danger align-self-start" data-act="dels" data-s="' + s.id + '" title="Sicherung entfernen"><i class="fas fa-times"></i></button>'
+                + '</div></div>';
+        };
+        // nach FI gruppiert, in der Reihenfolge wie im Verteiler
+        var html = '', placed = {};
+        p0.groups.forEach(function (g, gi) {
+            var sib = g.items.map(function (x) { placed[x.s.id] = 1; return x.s; });
+            html += '<div class="col-12 d-flex align-items-center gap-2 mt-2"><span class="badge bg-azure text-white">Q' + (gi + 1) + '</span><b>' + esc(fiLabel(g.fi)) + '</b><span class="small text-secondary">' + g.te + '/' + fiMax(g.fi) + ' Plätze</span>'
+                + '<button type="button" class="btn btn-sm ms-auto" data-act="addto" data-fi="' + g.fi.id + '"><i class="fas fa-plus me-1"></i>Sicherung an Q' + (gi + 1) + '</button></div>';
+            html += sib.map(function (s, i) { return card(s, i, sib); }).join('') || '<div class="col-12 small text-secondary">noch leer</div>';
+        });
+        if (p0.fils.length) {
+            html += '<div class="col-12 mt-2"><span class="badge bg-purple text-white">FI/LS</span> <b>eigene Q</b></div>';
+            html += p0.fils.map(function (s, i) { placed[s.id] = 1; return card(s, i, p0.fils); }).join('');
+        }
+        var rest = d.sich.filter(function (s) { return !placed[s.id]; });
+        if (rest.length) { html += '<div class="col-12 mt-2 text-warning"><b>Kein Platz / kein FI</b></div>' + rest.map(function (s, i) { return card(s, i, null); }).join(''); }
+        document.getElementById('vp-slist').innerHTML = '<div class="row g-2">' + (html || '<div class="col-12"><div class="card card-body text-secondary">Noch keine Sicherungen.</div></div>') + '</div>';
         // FI
         var p = compute(), needTE = d.sich.filter(function (s) { return !s.fils; }).reduce(function (a, s) { return a + te(s); }, 0), capTE = d.fi.reduce(function (a, f) { return a + fiMax(f); }, 0);
         document.getElementById('vp-fi-info').innerHTML = 'Belegt: <b>' + needTE + ' TE</b> von ' + capTE + ' TE Platz hinter den FIs' + (needTE > capTE ? ' – <b class="text-danger">zu wenig, FI hinzufügen</b>' : '') + (d.sich.some(function (s) { return s.fils; }) ? ' · FI/LS laufen separat' : '');

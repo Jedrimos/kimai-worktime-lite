@@ -32,6 +32,13 @@
             {% if fis|length > 0 %}<div class="col-12"><select name="moveq" class="form-select form-select-sm"><option value="">An anderen FI hängen …</option>{% for q in fis %}<option value="{{ q }}">→ Q{{ q }}</option>{% endfor %}</select></div>{% endif %}
             <div class="col-8"><button class="btn btn-sm btn-primary w-100">Speichern</button></div>
             <div class="col-4"><button class="btn btn-sm btn-ghost-danger w-100" formaction="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'delete'}) }}"><i class="fas fa-trash"></i></button></div>
+            {% if not ((r.device ?? '') matches '/^\\s*(FI|RCD)/i') %}
+            <div class="col-12 d-flex gap-1">
+                <button class="btn btn-sm flex-fill" formaction="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'up'}) }}" title="Mit dem davor tauschen"><i class="fas fa-arrow-up me-1"></i>hoch</button>
+                <button class="btn btn-sm flex-fill" formaction="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'down'}) }}" title="Mit dem danach tauschen"><i class="fas fa-arrow-down me-1"></i>runter</button>
+                {% if r.pos matches '/^Q?\\d+F\\d+$/i' %}<button type="button" class="btn btn-sm flex-fill wtl-insert" data-cid="{{ r.id }}" data-board="{{ r.board }}" data-q="{{ r.pos|upper|replace({'Q': ''})|split('F')|first }}" data-pos="{{ r.pos }}"><i class="fas fa-plus me-1"></i>danach einfügen</button>{% endif %}
+            </div>
+            {% endif %}
         </form>
     </details>
 {% endmacro %}
@@ -116,7 +123,7 @@
 {# ---------- ein Formular für alles, wird unter den getippten Knopf geschoben ---------- #}
 <form method="post" id="wtl-add" class="card-body border-top d-none" autocomplete="off" style="background:var(--tblr-bg-surface-secondary, #f6f8fb)">
     <input type="hidden" name="_token" value="{{ token }}">
-    <input type="hidden" name="board"><input type="hidden" name="mode"><input type="hidden" name="q"><input type="hidden" name="pos">
+    <input type="hidden" name="board"><input type="hidden" name="mode"><input type="hidden" name="q"><input type="hidden" name="pos"><input type="hidden" name="insert_after">
     <div class="d-flex align-items-center mb-2"><b id="wtl-add-title"></b><button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" id="wtl-add-close"><i class="fas fa-times"></i></button></div>
     <div data-for="child loose fils">
         <input type="text" name="description" class="form-control mb-2" placeholder="Was hängt dran? (z. B. Steckdosen Küche)" list="wtl-desc" data-wtl-dictate>
@@ -158,7 +165,7 @@
         var slot = document.querySelector('[data-slot="' + CSS.escape(o.board + '|' + o.mode + '|' + (o.mode === 'child' ? o.q : '')) + '"]');
         if (!slot) { return; }
         slot.appendChild(form); form.classList.remove('d-none');
-        form.board.value = o.board; form.mode.value = o.mode; form.q.value = o.q || ''; form.pos.value = '';
+        form.board.value = o.board; form.mode.value = o.mode; form.q.value = o.q || ''; form.pos.value = ''; form.insert_after.value = o.after || '';
         form.querySelectorAll('[data-for]').forEach(function (el) { el.classList.toggle('d-none', el.dataset.for.split(' ').indexOf(kind) < 0); });
         document.getElementById('wtl-add-title').textContent = kind === 'fi' ? 'Neuer FI ' + o.pos : kind === 'fils' ? 'Neuer FI/LS ' + o.pos : (kind === 'child' ? 'Sicherung ' + o.pos + ' an Q' + o.q : 'Sicherung ' + o.pos + ' ohne FI');
         document.getElementById('wtl-add-btn').innerHTML = '<i class="fas fa-plus me-1"></i>' + o.pos + ' anlegen';
@@ -168,6 +175,11 @@
         document.querySelectorAll('#wtl-cable-chips .wtl-chip').forEach(function (c) { c.classList.remove('on'); });
         setTimeout(function () { form.scrollIntoView({behavior: 'smooth', block: 'center'}); if (kind !== 'fi') { form.description.focus({preventScroll: true}); } }, 50);
     }
+    document.querySelectorAll('.wtl-insert').forEach(function (b) { b.addEventListener('click', function () {
+        var m = b.dataset.pos.toUpperCase().match(/(\d+)F(\d+)/), next = m ? b.dataset.pos.replace(/\d+$/, String(+m[2] + 1)) : '';
+        open({board: b.dataset.board, mode: 'child', q: b.dataset.q, pos: next + ' (dazwischen)', after: b.dataset.cid});
+        b.closest('details').open = false;
+    }); });
     document.querySelectorAll('.wtl-open').forEach(function (b) { b.addEventListener('click', function () { open({board: b.dataset.board, mode: b.dataset.mode, q: b.dataset.q, kind: b.dataset.kind, pos: b.dataset.pos}); }); });
     document.getElementById('wtl-add-close').addEventListener('click', function () { form.classList.add('d-none'); });
     // Leitung gewählt → Schutzorgan so, wie du es sonst immer nimmst
