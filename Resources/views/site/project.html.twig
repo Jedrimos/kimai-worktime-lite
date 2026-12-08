@@ -1,156 +1,171 @@
 {% extends '@WorkTimeLite/_base.html.twig' %}
 {% block page_title %}{{ project.name }}{% endblock %}
 {% block wtl %}
-<div class="d-flex gap-2 mb-3 flex-wrap">
-    <a class="btn" href="{{ path('wtl_site') }}"><i class="fas fa-chevron-left me-1"></i>Baustellen</a>
-    <a class="btn" href="{{ path('wtl_site_orders') }}"><i class="fas fa-truck me-1"></i>Bestellliste</a>
-    <a class="btn ms-auto" href="{{ path('wtl_site_project_pdf', {id: project.id}) }}" target="_blank" title="Alle Zettel in einem PDF"><i class="fas fa-file-pdf me-1"></i>Alles</a>
+{% set icons = {aufmass: 'fa-ruler-combined', material: 'fa-boxes', notiz: 'fa-sticky-note'} %}
+<div class="wtl-head">
+    <a class="wtl-back" href="{{ path('wtl_site') }}" title="Baustellen"><i class="fas fa-chevron-left"></i></a>
+    <div class="flex-fill" style="min-width:0">
+        <h1 class="text-truncate">{{ project.name }}</h1>
+        {% if project.customer and project.customer.name != project.name %}<div class="wtl-sub text-truncate">{{ project.customer.name }}</div>{% endif %}
+    </div>
+    {% if overview and overview.useStatus %}
+        {% set o = overview %}
+        {% set sc = {geplant: 'bg-secondary', laeuft: 'bg-green', fertig: 'bg-blue', abgerechnet: 'bg-dark'} %}
+        <div class="dropdown">
+            <button class="btn btn-sm dropdown-toggle {{ o.meta.status ? sc[o.meta.status] ~ ' text-white' }}" data-bs-toggle="dropdown" type="button">{{ o.meta.status ? o.statusLabels[o.meta.status] : 'Status' }}</button>
+            <div class="dropdown-menu dropdown-menu-end">
+                {% for k, l in o.statusLabels %}
+                    <form method="post" action="{{ path('wtl_site_meta', {id: project.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('wtl_site') }}"><input type="hidden" name="back" value="{{ path('wtl_site_project', {id: project.id}) }}"><input type="hidden" name="status" value="{{ k }}">
+                        <button class="dropdown-item {{ o.meta.status == k ? 'active' }}">{{ l }}</button>
+                    </form>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
 </div>
-{% if project.customer and project.customer.name != project.name and not overview %}<div class="text-secondary mb-2">{{ project.customer.name }}</div>{% endif %}
 
-<ul class="nav nav-tabs nav-fill">
-    <li class="nav-item"><a class="nav-link fw-bold {{ kind == 'overview' ? 'active' }}" href="{{ path('wtl_site_project', {id: project.id}) }}"><i class="fas fa-info-circle"></i><span class="d-none d-md-inline ms-1">Übersicht</span></a></li>
+<div class="btn-group w-100 mb-3" role="group">
+    <a class="btn {{ kind == 'overview' ? 'btn-primary' }}" href="{{ path('wtl_site_project', {id: project.id}) }}"><i class="fas fa-home"></i><span class="d-none d-sm-inline ms-1">Übersicht</span></a>
     {% for k, label in kinds %}
-        <li class="nav-item"><a class="nav-link fw-bold {{ k == kind ? 'active' }}" href="{{ path('wtl_site_project', {id: project.id, kind: k}) }}">{{ label }} <span class="badge ms-1">{{ counts[k] }}</span></a></li>
+        <a class="btn {{ k == kind ? 'btn-primary' }}" href="{{ path('wtl_site_project', {id: project.id, kind: k}) }}"><i class="fas {{ icons[k] }} d-sm-none"></i><span class="d-none d-sm-inline">{{ label }}</span>{% if counts[k] %} <span class="badge ms-1">{{ counts[k] }}</span>{% endif %}</a>
     {% endfor %}
-</ul>
+</div>
+
 {% if overview %}
 {% set o = overview %}
 {% set token = csrf_token('wtl_site') %}
 {% set back = path('wtl_site_project', {id: project.id}) %}
+{% set openTodos = o.todos is not null ? o.todos|filter(t => t.done_at is null)|length : 0 %}
 <div class="row g-3"><div class="col-lg-5">
-<div class="card mb-3" style="border-top-left-radius:0;border-top-right-radius:0">
-    <div class="card-body">
-        <div class="d-flex justify-content-between align-items-start gap-2">
-            <div class="h2 mb-1">{{ project.name }}</div>
-            {% if o.useStatus %}
-                {% set sc = {geplant: 'bg-secondary', laeuft: 'bg-green', fertig: 'bg-blue', abgerechnet: 'bg-dark'} %}
-                <div class="dropdown">
-                    <button class="btn btn-sm dropdown-toggle {{ o.meta.status ? sc[o.meta.status] ~ ' text-white' }}" data-bs-toggle="dropdown" type="button">{{ o.meta.status ? o.statusLabels[o.meta.status] : 'Status' }}</button>
-                    <div class="dropdown-menu dropdown-menu-end">
-                        {% for k, l in o.statusLabels %}
-                            <form method="post" action="{{ path('wtl_site_meta', {id: project.id}) }}">
-                                <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="back" value="{{ back }}"><input type="hidden" name="status" value="{{ k }}">
-                                <button class="dropdown-item {{ o.meta.status == k ? 'active' }}">{{ l }}</button>
-                            </form>
-                        {% endfor %}
-                    </div>
-                </div>
-            {% endif %}
+
+    {# ---- Schnell eintragen ---- #}
+    <div class="wtl-box">
+        <div class="wtl-tiles">
+            <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'aufmass'}) }}"><span class="i"><i class="fas fa-ruler-combined"></i></span>Aufmaß</a>
+            <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'material'}) }}"><span class="i"><i class="fas fa-boxes"></i></span>Material</a>
+            <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'notiz'}) }}"><span class="i"><i class="fas fa-sticky-note"></i></span>Notiz</a>
+            {% if o.photos is not null %}<a class="wtl-t" href="{{ path('wtl_site_photos', {id: project.id}) }}"><span class="i"><i class="fas fa-camera"></i></span>Foto</a>{% endif %}
+            {% if o.useCircuits %}<a class="wtl-t" href="{{ path('wtl_site_doku', {id: project.id}) }}"><span class="i soft"><i class="fas fa-bolt"></i></span>Verteiler &amp; Doku</a>{% endif %}
+            <a class="wtl-t" href="{{ path('wtl_site_orders') }}"><span class="i soft"><i class="fas fa-truck"></i></span>Bestell&shy;liste</a>
         </div>
-        {% if o.customer and o.customer.name != project.name %}<div class="fw-bold">{{ o.customer.name }}{% if o.customer.company and o.customer.company != o.customer.name %} · {{ o.customer.company }}{% endif %}</div>{% endif %}
+    </div>
+
+    {# ---- Kunde & Kontakt ---- #}
+    {% if o.address or o.phone or o.mapsQuery or (o.customer and (o.customer.email or o.customer.contact)) %}
+    <div class="wtl-box">
+        {% if o.customer and o.customer.contact %}<div class="fw-bold"><i class="fas fa-user me-1 text-secondary"></i>{{ o.customer.contact }}</div>{% endif %}
         {% if o.address %}<div class="text-secondary" style="white-space: pre-line">{{ o.address }}</div>{% endif %}
-        {% if o.customer and o.customer.contact %}<div class="mt-2"><i class="fas fa-user me-1 text-secondary"></i>{{ o.customer.contact }}</div>{% endif %}
-        <div class="d-flex flex-wrap gap-2 mt-3">
-            {% if o.mapsQuery %}<a class="btn btn-primary flex-fill" href="https://www.google.com/maps/dir/?api=1&destination={{ o.mapsQuery|url_encode }}" target="_blank" rel="noopener"><i class="fas fa-route me-1"></i>Navigation</a>{% endif %}
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            {% if o.mapsQuery %}<a class="btn btn-primary flex-fill" href="https://www.google.com/maps/dir/?api=1&destination={{ o.mapsQuery|url_encode }}" target="_blank" rel="noopener"><i class="fas fa-route me-1"></i>Navi</a>{% endif %}
             {% if o.phone %}<a class="btn wtl-accent flex-fill" href="tel:{{ o.phone|replace({' ': '', '/': '', '-': ''}) }}"><i class="fas fa-phone me-1"></i>{{ o.phone }}</a>{% endif %}
             {% if o.phone2 %}<a class="btn flex-fill" href="tel:{{ o.phone2|replace({' ': '', '/': '', '-': ''}) }}"><i class="fas fa-phone me-1"></i>{{ o.phone2 }}</a>{% endif %}
             {% if o.customer and o.customer.email %}<a class="btn flex-fill" href="mailto:{{ o.customer.email }}"><i class="fas fa-envelope me-1"></i>Mail</a>{% endif %}
         </div>
     </div>
-</div>
-
-{% if project.orderNumber or project.comment or (o.customer and o.customer.comment) %}
-<div class="card mb-3">
-    <div class="card-header py-2"><strong>Infos</strong></div>
-    <div class="card-body">
-        {% if project.orderNumber %}<div><span class="text-secondary">Auftrag:</span> {{ project.orderNumber }}</div>{% endif %}
-        {% if project.comment %}<div class="mt-1" style="white-space: pre-line">{{ project.comment }}</div>{% endif %}
-        {% if o.customer and o.customer.comment %}<div class="mt-2 small text-secondary" style="white-space: pre-line">{{ o.customer.comment }}</div>{% endif %}
-    </div>
-</div>
-{% endif %}
-
-<div class="row g-2 mb-3">
-    <div class="col-4"><div class="card"><div class="card-body p-2 text-center"><div class="text-secondary small">Meine Stunden</div><div class="h2 mb-0">{{ (o.stats.total ?? 0)|duration }}</div></div></div></div>
-    <div class="col-4"><div class="card"><div class="card-body p-2 text-center"><div class="text-secondary small">Tage vor Ort</div><div class="h2 mb-0">{{ o.stats.days ?? 0 }}</div></div></div></div>
-    <a class="col-4" href="{{ path('wtl_site_project', {id: project.id, kind: 'material'}) }}" style="text-decoration:none"><div class="card"><div class="card-body p-2 text-center"><div class="text-secondary small">Material offen</div><div class="h2 mb-0 {{ o.openMaterial > 0 ? 'text-orange' }}">{{ o.openMaterial }}</div></div></div></a>
-</div>
-{% if o.with|length > 0 %}<div class="small mb-2"><i class="fas fa-user-friends me-1 text-secondary"></i>Mit dabei: {% for n, c in o.with %}<a href="{{ path('wtl_person', {name: n, period: 'year'}) }}">{{ n }}</a> ({{ c }}×){{ not loop.last ? ', ' }}{% endfor %}</div>{% endif %}
-{% if o.stats.first %}<div class="text-secondary small mb-2">Erster Tag {{ o.stats.first|date('d.m.Y', false) }} · zuletzt {{ o.stats.last|date('d.m.Y', false) }}</div>{% endif %}
-
-<div class="d-flex gap-2 mb-3 flex-wrap">
-    {% for k, label in kinds %}
-        <a class="btn flex-fill" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: k}) }}"><i class="fas fa-plus me-1"></i>{{ label }}</a>
-    {% endfor %}
-    {% if o.useCircuits %}<a class="btn flex-fill" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-bolt me-1"></i>Verteiler &amp; Doku</a>{% endif %}
-</div>
-
-{% if o.useAccess %}
-<details class="card mb-3" {{ o.meta.access_info ? '' : '' }}>
-    <summary class="card-body py-2 d-flex align-items-center gap-2" style="list-style:none;cursor:pointer">
-        <i class="fas fa-key text-warning"></i>
-        {% if o.meta.access_info %}<span class="flex-fill" style="white-space:pre-line">{{ o.meta.access_info }}</span>{% else %}<span class="flex-fill text-secondary">Zugang / Schlüssel / Code eintragen</span>{% endif %}
-        <i class="fas fa-pen small text-secondary"></i>
-    </summary>
-    <form method="post" action="{{ path('wtl_site_meta', {id: project.id}) }}" class="card-body pt-0">
-        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="back" value="{{ back }}">
-        <textarea name="access_info" class="form-control mb-2" rows="2" placeholder="z. B. Schlüsselbox Code 1234, bei Nachbar klingeln, Hund!" data-wtl-dictate>{{ o.meta.access_info }}</textarea>
-        <button class="btn btn-primary btn-sm w-100">Speichern</button>
-    </form>
-</details>
-{% endif %}
-</div><div class="col-lg-7">
-{% if o.todos is not null %}
-    {% include '@WorkTimeLite/site/_todo_card.html.twig' with {project: project, todos: o.todos, back: path('wtl_site_project', {id: project.id}), token: token} only %}
-{% endif %}
-
-{% if o.photos is not null %}
-<div class="card mb-3">
-    <a class="card-header py-2 d-flex text-reset" href="{{ path('wtl_site_photos', {id: project.id}) }}"><strong><i class="fas fa-camera me-2"></i>Fotos</strong><span class="badge ms-2">{{ o.photoCount }}</span><span class="ms-auto small text-primary">{{ o.photoCount > 0 ? 'alle / neu' : 'Foto machen' }} ›</span></a>
-    {% if o.photos|length > 0 %}
-    <div class="card-body p-2 d-flex gap-2 overflow-auto">
-        {% for ph in o.photos %}<a href="{{ path('wtl_site_photos', {id: project.id}) }}"><img src="{{ path('wtl_site_photo', {pid: ph.id}) }}" loading="lazy" style="height:72px;width:96px;object-fit:cover;border-radius:4px"></a>{% endfor %}
-    </div>
     {% endif %}
-</div>
-{% endif %}
 
-<div class="card mb-3">
-    <div class="card-header py-2 d-flex"><strong>Zettel auf dieser Baustelle</strong>
-        {% if o.sheets|length > 0 %}<a class="ms-auto small" href="{{ path('wtl_site_project_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>alle als PDF</a>{% endif %}
-    </div>
-    <div class="list-group list-group-flush">
-        {% set icons = {aufmass: 'fa-ruler-combined', material: 'fa-boxes', notiz: 'fa-sticky-note'} %}
-        {% for sheet in o.sheets %}
-            <a class="list-group-item list-group-item-action py-2 d-flex align-items-center gap-2" href="{{ path('wtl_site_sheet', {sid: sheet.id}) }}">
-                <i class="fas {{ icons[sheet.kind] }} text-secondary" style="width:1.3rem"></i>
-                <div class="flex-fill">
-                    <div class="fw-bold">{{ titles[sheet.kind] }}{% if sheet.title %} – {{ sheet.title }}{% endif %}</div>
-                    <div class="small text-secondary">{{ sheet.sheet_date|date('d.m.Y', false) }}{% if sheet.supplier %} · {{ sheet.supplier }}{% endif %}</div>
-                </div>
-                <span class="badge">{{ sheet.items }} Pos.</span>
-                {% if sheet.kind == 'material' %}
-                    {% if sheet.open_items > 0 %}<span class="badge bg-orange-lt">{{ sheet.open_items }} offen</span>{% elseif sheet.items > 0 %}<span class="badge bg-green-lt">✓</span>{% endif %}
-                {% endif %}
-            </a>
-        {% else %}
-            <div class="list-group-item text-secondary">Noch keine Aufmaße, Bestellungen oder Notizen.</div>
-        {% endfor %}
-    </div>
-</div>
+    {# ---- Zugang ---- #}
+    {% if o.useAccess %}
+    <details class="wtl-sec" data-key="acc-{{ project.id }}">
+        <summary><i class="fas fa-key ic" style="color:#f59f00"></i>{% if o.meta.access_info %}<span class="fw-normal text-truncate" style="white-space:pre-line">{{ o.meta.access_info }}</span>{% else %}<span class="fw-normal text-secondary">Zugang / Schlüssel / Code</span>{% endif %}</summary>
+        <form method="post" action="{{ path('wtl_site_meta', {id: project.id}) }}" class="wtl-sec-body p-3">
+            <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="back" value="{{ back }}">
+            <textarea name="access_info" class="form-control mb-2" rows="2" placeholder="z. B. Schlüsselbox Code 1234, bei Nachbar klingeln, Hund!" data-wtl-dictate>{{ o.meta.access_info }}</textarea>
+            <button class="btn btn-primary btn-sm w-100">Speichern</button>
+        </form>
+    </details>
+    {% endif %}
 
-{% if o.recent|length > 0 %}
-<div class="card mb-3">
-    <div class="card-header py-2"><strong>Meine letzten Einsätze</strong></div>
-    <div class="list-group list-group-flush">
-        {% for t in o.recent %}
-            <div class="list-group-item py-2">
-                <div class="d-flex justify-content-between">
-                    <span class="fw-bold">{{ t.begin|date('D d.m.Y', false)|replace({Mon:'Mo',Tue:'Di',Wed:'Mi',Thu:'Do',Fri:'Fr',Sat:'Sa',Sun:'So'}) }}</span>
-                    <span>{{ t.begin|date('H:i', false) }}–{{ t.end ? t.end|date('H:i', false) : 'läuft' }} · {{ t.duration|duration }}</span>
-                </div>
-                <div class="small text-secondary d-flex"><span class="flex-fill">{{ t.activity ? t.activity.name }}{% if t.description %} · {{ t.description|u.truncate(80, '…') }}{% endif %}</span>{% if t.end %}<a href="{{ path('wtl_report_day', {date: t.begin|date('Y-m-d', false), project: project.id}) }}" title="Baustellenbericht"><i class="fas fa-file-signature"></i></a>{% endif %}</div>
-            </div>
-        {% endfor %}
+    {# ---- Zahlen ---- #}
+    <div class="wtl-stats mb-3">
+        <div class="wtl-stat"><div class="n">{{ (o.stats.total ?? 0)|duration }}</div><div class="l">Meine Stunden</div></div>
+        <div class="wtl-stat"><div class="n">{{ o.stats.days ?? 0 }}</div><div class="l">Tage vor Ort</div></div>
+        <a class="wtl-stat" href="{{ path('wtl_site_project', {id: project.id, kind: 'material'}) }}"><div class="n {{ o.openMaterial > 0 ? 'text-orange' }}">{{ o.openMaterial }}</div><div class="l">Material offen</div></a>
     </div>
-</div>
-{% endif %}
+    {% if o.with|length > 0 or o.stats.first %}
+        <div class="small text-secondary mb-3">
+            {% if o.with|length > 0 %}<i class="fas fa-user-friends me-1"></i>{% for n, c in o.with %}<a href="{{ path('wtl_person', {name: n, period: 'year'}) }}">{{ n }}</a> ({{ c }}×){{ not loop.last ? ', ' }}{% endfor %}<br>{% endif %}
+            {% if o.stats.first %}Erster Tag {{ o.stats.first|date('d.m.Y', false) }} · zuletzt {{ o.stats.last|date('d.m.Y', false) }}{% endif %}
+        </div>
+    {% endif %}
+
+    {% if project.orderNumber or project.comment or (o.customer and o.customer.comment) %}
+    <details class="wtl-sec" data-key="info-{{ project.id }}">
+        <summary><i class="fas fa-info-circle ic"></i>Infos{% if project.orderNumber %} <span class="fw-normal text-secondary small">· {{ project.orderNumber }}</span>{% endif %}</summary>
+        <div class="wtl-sec-body p-3">
+            {% if project.orderNumber %}<div><span class="text-secondary">Auftrag:</span> {{ project.orderNumber }}</div>{% endif %}
+            {% if project.comment %}<div class="mt-1" style="white-space: pre-line">{{ project.comment }}</div>{% endif %}
+            {% if o.customer and o.customer.comment %}<div class="mt-2 small text-secondary" style="white-space: pre-line">{{ o.customer.comment }}</div>{% endif %}
+        </div>
+    </details>
+    {% endif %}
+</div><div class="col-lg-7">
+
+    {% if o.todos is not null %}
+    <details class="wtl-sec" data-key="todos-{{ project.id }}" {{ openTodos > 0 ? 'open' }}>
+        <summary><i class="fas fa-tasks ic"></i>Noch zu machen{% if openTodos > 0 %}<span class="cnt hot">{{ openTodos }}</span>{% endif %}</summary>
+        <div class="wtl-sec-body">
+            <div class="list-group list-group-flush">{% include '@WorkTimeLite/site/_todo_list.html.twig' with {todos: o.todos, back: back, token: token} only %}</div>
+            <form method="post" action="{{ path('wtl_site_todo_add', {id: project.id}) }}" class="d-flex gap-2 p-2">
+                <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="back" value="{{ back }}">
+                <input type="text" name="text" class="form-control" placeholder="z. B. Abdeckung Bad fehlt" autocomplete="off" data-wtl-dictate>
+                <button class="btn btn-primary"><i class="fas fa-plus"></i></button>
+            </form>
+        </div>
+    </details>
+    {% endif %}
+
+    <details class="wtl-sec" data-key="sheets-{{ project.id }}" open>
+        <summary><i class="fas fa-clipboard-list ic"></i>Zettel{% if o.sheets|length %}<span class="cnt">{{ o.sheets|length }}</span>{% endif %}</summary>
+        <div class="wtl-sec-body list-group list-group-flush">
+            {% for sheet in o.sheets %}
+                <a class="list-group-item list-group-item-action py-2 d-flex align-items-center gap-2" href="{{ path('wtl_site_sheet', {sid: sheet.id}) }}">
+                    <i class="fas {{ icons[sheet.kind] }} text-azure" style="width:1.3rem"></i>
+                    <div class="flex-fill" style="min-width:0">
+                        <div class="fw-bold text-truncate">{{ titles[sheet.kind] }}{% if sheet.title %} – {{ sheet.title }}{% endif %}</div>
+                        <div class="small text-secondary">{{ sheet.sheet_date|date('d.m.Y', false) }}{% if sheet.supplier %} · {{ sheet.supplier }}{% endif %} · {{ sheet.items }} Pos.</div>
+                    </div>
+                    {% if sheet.kind == 'material' %}{% if sheet.open_items > 0 %}<span class="badge bg-orange-lt">{{ sheet.open_items }} offen</span>{% elseif sheet.items > 0 %}<i class="fas fa-check text-success"></i>{% endif %}{% endif %}
+                </a>
+            {% else %}
+                <div class="list-group-item text-secondary">Noch keine Aufmaße, Bestellungen oder Notizen – oben antippen.</div>
+            {% endfor %}
+            {% if o.sheets|length > 0 %}<a class="list-group-item list-group-item-action small text-azure" href="{{ path('wtl_site_project_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>Alle Zettel als PDF</a>{% endif %}
+        </div>
+    </details>
+
+    {% if o.photos is not null %}
+    <details class="wtl-sec" data-key="photos-{{ project.id }}" {{ o.photoCount > 0 ? 'open' }}>
+        <summary><i class="fas fa-camera ic"></i>Fotos{% if o.photoCount %}<span class="cnt">{{ o.photoCount }}</span>{% endif %}</summary>
+        <div class="wtl-sec-body p-2 d-flex gap-2 overflow-auto">
+            {% for ph in o.photos %}<a href="{{ path('wtl_site_photos', {id: project.id}) }}"><img src="{{ path('wtl_site_photo', {pid: ph.id}) }}" loading="lazy" style="height:80px;width:106px;object-fit:cover;border-radius:10px"></a>{% endfor %}
+            <a class="wtl-t" style="width:96px;flex:0 0 auto" href="{{ path('wtl_site_photos', {id: project.id}) }}"><span class="i soft"><i class="fas fa-plus"></i></span>{{ o.photoCount > 0 ? 'Alle / neu' : 'Foto' }}</a>
+        </div>
+    </details>
+    {% endif %}
+
+    {% if o.recent|length > 0 %}
+    <details class="wtl-sec" data-key="recent-{{ project.id }}">
+        <summary><i class="fas fa-history ic"></i>Meine letzten Einsätze<span class="cnt">{{ o.recent|length }}</span></summary>
+        <div class="wtl-sec-body list-group list-group-flush">
+            {% for t in o.recent %}
+                <div class="list-group-item py-2">
+                    <div class="d-flex justify-content-between">
+                        <span class="fw-bold">{{ t.begin|date('D d.m.Y', false)|replace({Mon:'Mo',Tue:'Di',Wed:'Mi',Thu:'Do',Fri:'Fr',Sat:'Sa',Sun:'So'}) }}</span>
+                        <span>{{ t.begin|date('H:i', false) }}–{{ t.end ? t.end|date('H:i', false) : 'läuft' }} · {{ t.duration|duration }}</span>
+                    </div>
+                    <div class="small text-secondary d-flex"><span class="flex-fill">{{ t.activity ? t.activity.name }}{% if t.description %} · {{ t.description|u.truncate(80, '…') }}{% endif %}</span>{% if t.end %}<a href="{{ path('wtl_report_day', {date: t.begin|date('Y-m-d', false), project: project.id}) }}" title="Baustellenbericht"><i class="fas fa-file-signature"></i></a>{% endif %}</div>
+                </div>
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
 </div></div>
 {% else %}
-<div class="card mb-3" style="border-top-left-radius:0;border-top-right-radius:0">
-    <div class="card-body">
-        <a class="btn btn-primary w-100 wtl-desk-auto" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: kind}) }}"><i class="fas fa-plus me-1"></i>Neue{{ kind == 'aufmass' ? 's' }} {{ titles[kind] == 'Notizen' ? 'Notiz' : titles[kind] }}</a>
+<div class="mb-3">
+    <div>
+        <a class="btn btn-primary btn-lg w-100 wtl-desk-auto" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: kind}) }}"><i class="fas fa-plus me-1"></i>Neue{{ kind == 'aufmass' ? 's' }} {{ titles[kind] == 'Notizen' ? 'Notiz' : titles[kind] }}</a>
     </div>
 </div>
 

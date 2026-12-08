@@ -52,11 +52,12 @@
     .wtl-chip.on { background: #03a9f4; border-color: #03a9f4; color: #fff; }
     #wtl-add .form-control, #wtl-add .form-select { font-size: 1rem; }
 </style>
-<div class="d-flex gap-2 mb-3 flex-wrap">
-    <a class="btn" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>Doku</a>
+<div class="wtl-head">
+    <a class="wtl-back" href="{{ path('wtl_site_doku', {id: project.id}) }}" title="Doku"><i class="fas fa-chevron-left"></i></a>
+    <div class="flex-fill" style="min-width:0"><h1>Stromkreise</h1><div class="wtl-sub text-truncate">{{ project.name }}</div></div>
     {% if count > 0 %}
-        <a class="btn ms-auto" href="{{ path('wtl_site_labels_pdf', {id: project.id}) }}" target="_blank" title="Beschriftung"><i class="fas fa-tags"></i></a>
-        <a class="btn btn-primary" href="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a>
+        <a class="wtl-back" href="{{ path('wtl_site_labels_pdf', {id: project.id}) }}" target="_blank" title="Beschriftung"><i class="fas fa-tags"></i></a>
+        <a class="wtl-back" style="background:#03a9f4;color:#fff;border-color:#03a9f4" href="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" target="_blank" title="PDF"><i class="fas fa-file-pdf"></i></a>
     {% endif %}
 </div>
 

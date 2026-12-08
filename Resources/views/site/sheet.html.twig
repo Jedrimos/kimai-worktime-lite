@@ -8,9 +8,17 @@
     .wtl-site input, .wtl-site select, .wtl-site textarea { font-size: 1rem; }
 </style>
 <div class="wtl-site">
-<div class="d-flex gap-2 mb-3 flex-wrap">
-    <a class="btn" href="{{ path('wtl_site_project', {id: project.id, kind: kind}) }}"><i class="fas fa-chevron-left me-1"></i>{{ project.name }}</a>
-    {% if sheet %}<a class="btn btn-primary ms-auto" href="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>PDF</a><a class="btn" href="#" data-wtl-share="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" data-wtl-name="{{ titles[kind] }} {{ project.name }} {{ sheet.sheet_date }}.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>{% if canOffer|default(false) %}<a class="btn" href="{{ path('wtl_offer_new', {sid: sheet.id}) }}"><i class="fas fa-euro-sign me-1"></i>Angebot</a>{% endif %}{% endif %}
+<div class="wtl-head">
+    <a class="wtl-back" href="{{ path('wtl_site_project', {id: project.id}) }}" title="{{ project.name }}"><i class="fas fa-chevron-left"></i></a>
+    <div class="flex-fill" style="min-width:0">
+        <h1 class="text-truncate">{{ titles[kind] }}{% if sheet and sheet.title %} · {{ sheet.title }}{% endif %}</h1>
+        <div class="wtl-sub text-truncate">{{ project.name }}{% if sheet %} · {{ sheet.sheet_date|date('d.m.Y') }}{% endif %}</div>
+    </div>
+    {% if sheet %}
+        {% if canOffer|default(false) %}<a class="wtl-back" href="{{ path('wtl_offer_new', {sid: sheet.id}) }}" title="Angebot"><i class="fas fa-euro-sign"></i></a>{% endif %}
+        <a class="wtl-back" href="#" data-wtl-share="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" data-wtl-name="{{ titles[kind] }} {{ project.name }} {{ sheet.sheet_date }}.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>
+        <a class="wtl-back" style="background:#03a9f4;color:#fff;border-color:#03a9f4" href="{{ path('wtl_site_sheet_pdf', {sid: sheet.id}) }}" target="_blank" title="PDF"><i class="fas fa-file-pdf"></i></a>
+    {% endif %}
 </div>
 
 {% macro head_fields(kind, sheet, today, suppliers) %}

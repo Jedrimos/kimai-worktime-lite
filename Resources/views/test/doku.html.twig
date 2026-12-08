@@ -1,62 +1,60 @@
 {% extends '@WorkTimeLite/_base.html.twig' %}
-{% block page_title %}Doku · {{ project.name }}{% endblock %}
+{% block page_title %}Verteiler & Doku{% endblock %}
 {% block wtl %}
-<div class="d-flex gap-2 mb-3">
-    <a class="btn" href="{{ path('wtl_site_project', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>{{ project.name }}</a>
+<div class="wtl-head">
+    <a class="wtl-back" href="{{ path('wtl_site_project', {id: project.id}) }}" title="{{ project.name }}"><i class="fas fa-chevron-left"></i></a>
+    <div class="flex-fill" style="min-width:0"><h1>Verteiler &amp; Doku</h1><div class="wtl-sub text-truncate">{{ project.name }}</div></div>
 </div>
+
 <div class="row g-3">
+<div class="col-lg-6">
     {% if useCircuits %}
-    <div class="col-12">
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex align-items-center gap-3 mb-2">
-                    <span class="avatar bg-azure-lt"><i class="fas fa-bolt"></i></span>
-                    <div class="flex-fill"><div class="h3 mb-0">Verteiler planen</div><div class="text-secondary small">Kabel → Sicherungen → FI → Belegungsplan, Stückliste &amp; Beschriftung</div></div>
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                    {% for bd in boards %}
-                        <a class="btn btn-primary" href="{{ path('wtl_board', {bid: bd.id}) }}"><i class="fas fa-th me-1"></i>{{ bd.name }}</a>
-                        <a class="btn btn-icon" href="{{ path('wtl_board_pdf', {bid: bd.id}) }}" target="_blank" title="PDF"><i class="fas fa-file-pdf"></i></a>
-                    {% endfor %}
-                    <form method="post" action="{{ path('wtl_board_new', {id: project.id}) }}" class="d-flex gap-1">
-                        <input type="hidden" name="_token" value="{{ csrf_token('wtl_board') }}">
-                        <input name="name" class="form-control" style="width: 9rem" placeholder="{{ boards|length ? 'UV OG' : 'z. B. HV / UV EG' }}">
-                        <button class="btn"><i class="fas fa-plus me-1"></i>{{ boards|length ? 'Weiterer' : 'Neuer Verteiler' }}</button>
-                    </form>
-                </div>
-            </div>
+    {# ---- Stromkreise: das Wichtigste zuerst ---- #}
+    <a class="wtl-box d-flex align-items-center gap-3 text-reset text-decoration-none" href="{{ path('wtl_site_circuits', {id: project.id}) }}">
+        <span class="wtl-t" style="width:auto;padding:0;background:none"><span class="i"><i class="fas fa-list-ol"></i></span></span>
+        <div class="flex-fill">
+            <div class="fw-bold" style="font-size:1.1rem">Stromkreise</div>
+            <div class="small text-secondary">{{ circuitCount }} eingetragen{% if checks.fail > 0 %} · <span class="text-danger">{{ checks.fail }} Fehler</span>{% endif %}{% if checks.warn > 0 %} · <span class="text-warning">{{ checks.warn }} Hinweise</span>{% endif %}</div>
         </div>
-    </div>
-    <div class="col-lg-6">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="d-flex align-items-center gap-3 mb-2">
-                    <span class="avatar bg-blue-lt"><i class="fas fa-th"></i></span>
-                    <div><div class="h3 mb-0">Stromkreise</div><div class="text-secondary small">{{ circuitCount }} Stromkreise{% if checks.fail > 0 %} · <span class="text-danger">{{ checks.fail }} Fehler</span>{% endif %}{% if checks.warn > 0 %} · <span class="text-warning">{{ checks.warn }} Hinweise</span>{% endif %}</div></div>
-                </div>
-                <div class="text-secondary small mb-3">Verteiler, Schutzorgane, Leitungen und Längen – mit Querschnitts- und Spannungsfall-Check.</div>
-                <div class="d-flex flex-wrap gap-2">
-                    <a class="btn btn-primary" href="{{ path('wtl_site_circuits', {id: project.id}) }}"><i class="fas fa-pen me-1"></i>Bearbeiten</a>
-                    {% if circuitCount > 0 %}
-                        <a class="btn" href="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-file-pdf me-1"></i>Liste</a>
-                        <a class="btn" href="{{ path('wtl_site_labels_pdf', {id: project.id}) }}" target="_blank"><i class="fas fa-tags me-1"></i>Beschriftung</a><a class="btn" href="#" data-wtl-share="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" data-wtl-name="Stromkreisliste {{ project.name }}.pdf" title="Teilen (WhatsApp, Mail …)"><i class="fas fa-share-alt"></i></a>
-                        <form method="post" action="{{ path('wtl_site_circuits_material', {id: project.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('wtl_site') }}"><button class="btn"><i class="fas fa-boxes me-1"></i>Stückliste → Material</button></form>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
+        <i class="fas fa-chevron-right text-secondary"></i>
+    </a>
+    {% if circuitCount > 0 %}
+    <div class="wtl-tiles mb-3">
+        <a class="wtl-t" href="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" target="_blank"><span class="i soft"><i class="fas fa-file-pdf"></i></span>Liste</a>
+        <a class="wtl-t" href="{{ path('wtl_site_labels_pdf', {id: project.id}) }}" target="_blank"><span class="i soft"><i class="fas fa-tags"></i></span>Beschriftung</a>
+        <a class="wtl-t" href="#" data-wtl-share="{{ path('wtl_site_circuits_pdf', {id: project.id}) }}" data-wtl-name="Stromkreisliste {{ project.name }}.pdf"><span class="i soft"><i class="fas fa-share-alt"></i></span>Teilen</a>
+        <form method="post" action="{{ path('wtl_site_circuits_material', {id: project.id}) }}" class="m-0"><input type="hidden" name="_token" value="{{ csrf_token('wtl_site') }}"><button class="wtl-t"><span class="i soft"><i class="fas fa-boxes"></i></span>Stückliste</button></form>
     </div>
     {% endif %}
+
+    {# ---- Verteiler planen ---- #}
+    <div class="wtl-box">
+        <div class="wtl-box-title"><i class="fas fa-th-large me-1"></i>Verteiler planen</div>
+        {% for bd in boards %}
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <a class="btn btn-primary flex-fill text-start" href="{{ path('wtl_board', {bid: bd.id}) }}"><i class="fas fa-th me-2"></i>{{ bd.name }}</a>
+                <a class="btn btn-icon" href="{{ path('wtl_board_pdf', {bid: bd.id}) }}" target="_blank" title="PDF"><i class="fas fa-file-pdf"></i></a>
+            </div>
+        {% else %}
+            <div class="small text-secondary mb-2">Kabel → Sicherungen → FI → fertiger Plan mit Stückliste und Beschriftung.</div>
+        {% endfor %}
+        <form method="post" action="{{ path('wtl_board_new', {id: project.id}) }}" class="d-flex gap-2">
+            <input type="hidden" name="_token" value="{{ csrf_token('wtl_board') }}">
+            <input name="name" class="form-control" placeholder="{{ boards|length ? 'z. B. UV OG' : 'z. B. HV / UV EG' }}">
+            <button class="btn"><i class="fas fa-plus me-1"></i>Neu</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<div class="col-lg-6">
     {% if useTests %}
-    <div class="col-lg-6">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="d-flex align-items-center gap-3 mb-2">
-                    <span class="avatar bg-orange-lt"><i class="fas fa-clipboard-check"></i></span>
-                    <div><div class="h3 mb-0">Prüfprotokoll</div><div class="text-secondary small">DIN VDE 0100-600 · Riso, Zs, RCD</div></div>
-                </div>
-                <div class="text-secondary small mb-3">{{ circuitCount > 0 ? 'Die Stromkreise werden automatisch übernommen.' : 'Tipp: erst Stromkreise eintragen, dann werden sie übernommen.' }}</div>
-                <a class="btn btn-primary mb-2" href="{{ path('wtl_test_new', {id: project.id}) }}"><i class="fas fa-plus me-1"></i>Neues Protokoll</a>
+    <details class="wtl-sec" data-key="tests-{{ project.id }}" open>
+        <summary><i class="fas fa-clipboard-check ic"></i>Prüfprotokoll{% if tests|length %}<span class="cnt">{{ tests|length }}</span>{% endif %}</summary>
+        <div class="wtl-sec-body">
+            <div class="p-3 pb-2">
+                <a class="btn btn-primary w-100" href="{{ path('wtl_test_new', {id: project.id}) }}"><i class="fas fa-plus me-1"></i>Neues Protokoll</a>
+                <div class="small text-secondary mt-1">{{ circuitCount > 0 ? 'Stromkreise werden automatisch übernommen.' : 'Tipp: erst Stromkreise eintragen, dann werden sie übernommen.' }}</div>
             </div>
             {% if tests|length > 0 %}
             <div class="list-group list-group-flush">
@@ -70,16 +68,16 @@
             </div>
             {% endif %}
         </div>
-    </div>
+    </details>
     {% endif %}
+
     {% if useQr or useZip or useMaint|default(false) %}
-    <div class="col-12">
-        <div class="d-flex gap-2 flex-wrap">
-            {% if useQr %}<a class="btn btn-lg flex-fill" href="{{ path('wtl_site_qr', {id: project.id}) }}"><i class="fas fa-qrcode me-2 text-azure"></i>QR-Code Verteiler{% if qrToken %} <span class="badge bg-azure-lt ms-1">aktiv</span>{% endif %}</a>{% endif %}
-            {% if useMaint|default(false) %}<a class="btn btn-lg flex-fill" href="{{ path('wtl_maint', {customer: project.customer.id}) }}"><i class="fas fa-calendar-check me-2 text-azure"></i>Wartung / E-Check</a>{% endif %}
-            {% if useZip %}<a class="btn btn-lg flex-fill" href="{{ path('wtl_site_zip', {id: project.id}) }}"><i class="fas fa-file-archive me-2 text-azure"></i>Alles als ZIP</a>{% endif %}
-        </div>
+    <div class="wtl-tiles">
+        {% if useQr %}<a class="wtl-t" href="{{ path('wtl_site_qr', {id: project.id}) }}"><span class="i soft"><i class="fas fa-qrcode"></i></span>QR-Code{% if qrToken %}<span class="badge bg-azure-lt">aktiv</span>{% endif %}</a>{% endif %}
+        {% if useMaint|default(false) %}<a class="wtl-t" href="{{ path('wtl_maint', {customer: project.customer.id}) }}"><span class="i soft"><i class="fas fa-calendar-check"></i></span>Wartung</a>{% endif %}
+        {% if useZip %}<a class="wtl-t" href="{{ path('wtl_site_zip', {id: project.id}) }}"><span class="i soft"><i class="fas fa-file-archive"></i></span>Alles als ZIP</a>{% endif %}
     </div>
     {% endif %}
+</div>
 </div>
 {% endblock %}

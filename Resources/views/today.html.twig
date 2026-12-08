@@ -5,195 +5,166 @@
 {% set token = csrf_token('wtl_today') %}
 {% set stoken = csrf_token('wtl_site') %}
 <style>
-    .wtl-today .wtl-hero-day { font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
-    .wtl-today .wtl-big { font-size: 2.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-    .wtl-today .progress { height: .55rem; border-radius: 1rem; }
-    .wtl-today .btn-xl { padding: .9rem; font-size: 1.1rem; font-weight: 700; }
-    .wtl-today .wtl-entry { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; border-radius: .5rem;
-        border-left: 4px solid var(--tblr-primary); background: var(--tblr-bg-surface-secondary, rgba(127,127,127,.06)); text-decoration: none; color: inherit; }
-    .wtl-today .wtl-entry + .wtl-entry { margin-top: .4rem; }
-    .wtl-today .wtl-entry.absence { border-left-color: var(--tblr-orange); }
-    .wtl-today .wtl-entry .time { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 6.5rem; }
-    .wtl-today .wtl-entry .dur { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .wtl-today .wtl-action { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; padding: .7rem .25rem;
-        border-radius: .5rem; border: 1px solid var(--tblr-border-color); text-decoration: none; color: inherit; font-size: .8rem; font-weight: 600; text-align: center; height: 100%; }
-    .wtl-today .wtl-action i { font-size: 1.25rem; color: var(--tblr-primary); }
-    .wtl-today .wtl-action:hover { background: var(--tblr-bg-surface-secondary, rgba(127,127,127,.06)); }
-    .wtl-today .wtl-tile { text-decoration: none; color: inherit; display: block; height: 100%; }
-    .wtl-today .wtl-tile .card-body { padding: .7rem; display: flex; align-items: center; gap: .7rem; }
-    .wtl-today .wtl-tile .ico { width: 2.4rem; height: 2.4rem; border-radius: .6rem; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
-    .wtl-today .wtl-tile .num { font-size: 1.5rem; font-weight: 800; line-height: 1; }
-    .wtl-dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; }
+    .wtl-day .ring { flex: 0 0 auto; }
+    .wtl-day .big { font-size: 2.3rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .wtl-day .btn-go { padding: .85rem; font-size: 1.05rem; font-weight: 700; border-radius: 12px; }
+    .wtl-e { display: flex; align-items: center; gap: .7rem; padding: .55rem .7rem; border-radius: 10px; background: rgba(127,127,127,.07); text-decoration: none !important; color: inherit !important; border-left: 4px solid #03a9f4; }
+    .wtl-e + .wtl-e { margin-top: .35rem; }
+    .wtl-e.absence { border-left-color: #f59f00; }
+    .wtl-e .t { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .wtl-e .d { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .wtl-site-name { font-size: 1.45rem; font-weight: 800; line-height: 1.15; color: inherit !important; text-decoration: none !important; }
+    .wtl-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; }
 </style>
-{% set ac = {green: 'var(--tblr-green)', yellow: 'var(--tblr-yellow)', red: 'var(--tblr-red)'} %}
+{% set ac = {green: '#2fb344', yellow: '#f59f00', red: '#d63939'} %}
 {% set wd = {Monday:'Montag',Tuesday:'Dienstag',Wednesday:'Mittwoch',Thursday:'Donnerstag',Friday:'Freitag',Saturday:'Samstag',Sunday:'Sonntag'} %}
-{% set absenceIds = [] %}
-<div class="wtl-today">
-    {# Kopf #}
-    <div class="d-flex justify-content-between align-items-end mb-3">
-        <div>
-            <div class="wtl-hero-day">{{ wd[now|date('l')] }}</div>
-            <div class="text-secondary">{{ now|format_date(pattern: 'd. MMMM yyyy', locale: 'de') }}</div>
+{% set openPack = pack is not null ? pack|filter(i => i.done_at is null) : [] %}
+{% set openTodos = todos is defined and todos ? todos|filter(t => t.done_at is null)|length : 0 %}
+
+<div class="wtl-head">
+    <div class="flex-fill">
+        <h1>{{ wd[now|date('l')] }}</h1>
+        <div class="wtl-sub">{{ now|format_date(pattern: 'd. MMMM yyyy', locale: 'de') }}</div>
+    </div>
+    {% if ampel %}
+        <a href="{{ path('user_contract') }}" class="wtl-pill" title="Überstunden-Konto"><span class="wtl-dot" style="background: {{ ac[ampel.color] }}"></span>{{ ampel.balance >= 0 ? '+' : '−' }}{{ (ampel.balance|abs)|duration }}</a>
+    {% endif %}
+    <a href="{{ path('wtl_search') }}" class="wtl-back" title="Suchen"><i class="fas fa-search"></i></a>
+</div>
+
+<div class="row g-3">
+<div class="col-lg-5">
+    {# ---- Mein Tag ---- #}
+    <div class="wtl-box wtl-day">
+        {% if longRunning %}<div class="alert alert-warning py-2 mb-2"><i class="fas fa-exclamation-triangle me-1"></i>Zeit läuft schon über 10 Stunden – vergessen zu stoppen?</div>{% endif %}
+        {% set pct = soll > 0 ? min(100, (worked / soll * 100)|round) : 0 %}
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <svg class="ring" width="74" height="74" viewBox="0 0 36 36" aria-hidden="true">
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(127,127,127,.18)" stroke-width="3.4"></circle>
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="#03a9f4" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="{{ pct }} 100" transform="rotate(-90 18 18)"></circle>
+                <text x="18" y="21" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor">{{ pct }}%</text>
+            </svg>
+            <div class="flex-fill">
+                <div class="text-secondary small">Heute gearbeitet</div>
+                <div class="big">{{ worked|duration }}</div>
+                {% if soll > 0 %}{% set diff = worked - soll %}<div class="small {{ diff >= 0 ? 'text-success' : 'text-secondary' }}">{{ diff >= 0 ? '+' ~ diff|duration ~ ' über Soll' : 'noch ' ~ (diff|abs)|duration ~ ' bis ' ~ soll|duration }}</div>{% endif %}
+            </div>
         </div>
-        <div class="d-flex align-items-center gap-2">
-        <a href="{{ path('wtl_search') }}" class="btn btn-icon" title="Suchen"><i class="fas fa-search"></i></a>
-        {% if ampel %}
-            <a href="{{ path('user_contract') }}" class="badge badge-outline text-reset px-2 py-1" style="font-size:.85rem" title="Überstunden-Konto">
-                <span class="wtl-dot me-1" style="background: {{ ac[ampel.color] }}"></span>Konto {{ ampel.balance >= 0 ? '+' : '−' }}{{ (ampel.balance|abs)|duration }}
-            </a>
+
+        {% if stamp and running|length > 0 %}
+            {% set r = running|first %}
+            <div class="mb-2"><span class="badge bg-success text-white me-1">läuft</span> seit {{ r.begin|date('H:i', false) }} · {{ r.project ? r.project.name }}</div>
+            <div class="d-flex gap-2 mb-3">
+                {% if useFeierabend %}<a class="btn btn-danger btn-go flex-fill" href="{{ path('wtl_today_feierabend') }}"><i class="fas fa-flag-checkered me-2"></i>Feierabend</a>{% endif %}
+                <form method="post" action="{{ path('wtl_today_stop', {id: r.id}) }}" class="{{ useFeierabend ? '' : 'flex-fill' }}"><input type="hidden" name="_token" value="{{ token }}">
+                    <button class="btn {{ useFeierabend ? '' : 'btn-danger w-100' }} btn-go" title="Nur stoppen"><i class="fas fa-stop"></i>{{ useFeierabend ? '' : ' Stopp' }}</button></form>
+            </div>
+        {% elseif stamp and siteTs %}
+            <div class="d-flex gap-2 mb-3">
+                <form method="post" action="{{ path('wtl_today_start', {id: siteTs.id}) }}" class="flex-fill"><input type="hidden" name="_token" value="{{ token }}">
+                    <button class="btn wtl-accent w-100 btn-go"><i class="fas fa-play me-2"></i>Start</button></form>
+                <a class="btn btn-go" href="{{ path('timesheet_create') }}"><i class="fas fa-plus"></i></a>
+            </div>
+        {% else %}
+            <a class="btn wtl-accent w-100 btn-go mb-3" href="{{ path('timesheet_create') }}"><i class="fas fa-plus me-2"></i>Zeit eintragen</a>
         {% endif %}
-        </div>
+
+        {% for t in todays %}
+            <a class="wtl-e {{ t.project and t.project.id in absenceProjects ? 'absence' }}" href="{{ path('timesheet_edit', {id: t.id}) }}">
+                <span class="t">{{ t.begin|date('H:i', false) }}–{{ t.end ? t.end|date('H:i', false) : '…' }}</span>
+                <span class="text-truncate"><b>{{ t.project ? t.project.name }}</b>{% if t.activity %} <span class="small text-secondary">· {{ t.activity.name }}</span>{% endif %}</span>
+                <span class="d">{{ t.end ? t.duration|duration : '' }}</span>
+            </a>
+        {% else %}
+            <div class="text-secondary text-center small py-1">Heute noch nichts eingetragen.</div>
+        {% endfor %}
+
+        {% if (useFeierabend and not (stamp and running|length > 0)) or (useReport and todays|length > 0) %}
+            <div class="d-flex gap-2 mt-3">
+                {% if useFeierabend and not (stamp and running|length > 0) %}<a class="btn flex-fill" href="{{ path('wtl_today_feierabend') }}"><i class="fas fa-flag-checkered me-1"></i>Tagesabschluss</a>{% endif %}
+                {% if useReport and todays|length > 0 %}<a class="btn flex-fill" href="{{ path('wtl_report_day', {date: now|date('Y-m-d')}) }}"><i class="fas fa-file-signature me-1"></i>Bericht</a>{% endif %}
+            </div>
+        {% endif %}
     </div>
 
-    {# Mitnehmen #}
-    {% if pack is not null and pack|filter(i => i.done_at is null)|length > 0 %}
-        <div class="alert alert-warning py-2 mb-3"><div class="w-100">
-            <div class="fw-bold mb-1"><i class="fas fa-shopping-bag me-1"></i>Mitnehmen</div>
-            <div class="d-flex flex-wrap gap-2">
+    {# ---- Dran denken: Mitnehmen, Wartung, Prüfung ---- #}
+    {% if pack is not null or dueMaint|length > 0 or dueTests|length > 0 %}
+    <div class="wtl-box">
+        <div class="wtl-box-title"><i class="fas fa-lightbulb me-1"></i>Dran denken</div>
+        {% if openPack|length > 0 %}
+            <div class="wtl-chips mb-2">
                 {% for it in pack %}
-                    <form method="post" action="{{ path('wtl_today_pack') }}"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ it.id }}">
-                        <button class="btn btn-sm {{ it.done_at ? 'btn-success' : '' }}" style="{{ it.done_at ? 'text-decoration:line-through' }}"><i class="fas {{ it.done_at ? 'fa-check-square' : 'fa-square' }} me-1"></i>{{ it.text }}</button></form>
+                    <form method="post" action="{{ path('wtl_today_pack') }}" class="m-0"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ it.id }}">
+                        <button class="wtl-pill" style="{{ it.done_at ? 'text-decoration:line-through;opacity:.55' : '' }}"><i class="fas {{ it.done_at ? 'fa-check-circle text-success' : 'fa-shopping-bag text-warning' }}"></i>{{ it.text }}</button></form>
                 {% endfor %}
             </div>
-        </div></div>
-    {% endif %}
-
-    <div class="row g-3 mb-3">
-        {# Mein Tag #}
-        <div class="col-lg-5">
-            <div class="card h-100 {{ running|length > 0 ? 'border-success' }}">
-                <div class="card-body">
-                    {% if longRunning %}<div class="alert alert-warning py-2 mb-2"><i class="fas fa-exclamation-triangle me-1"></i>Zeit läuft schon über 10 Stunden – vergessen zu stoppen?</div>{% endif %}
-                    <div class="d-flex align-items-end justify-content-between mb-2">
-                        <div><div class="text-secondary small">Heute gearbeitet</div><div class="wtl-big">{{ worked|duration }}</div></div>
-                        {% if soll > 0 %}
-                            {% set diff = worked - soll %}
-                            <div class="text-end"><div class="text-secondary small">von {{ soll|duration }} h</div>
-                                <div class="fw-bold {{ diff >= 0 ? 'text-success' : 'text-secondary' }}">{{ diff >= 0 ? '+' ~ diff|duration : 'noch ' ~ (diff|abs)|duration }}</div></div>
-                        {% endif %}
-                    </div>
-                    {% if soll > 0 %}
-                        {% set pct = min(100, (worked / soll * 100)|round) %}
-                        <div class="progress mb-3"><div class="progress-bar" style="background:#03a9f4;width: {{ pct }}%"></div></div>
-                    {% endif %}
-
-                    {% if stamp and running|length > 0 %}
-                        {% set r = running|first %}
-                        <div class="mb-2"><span class="badge bg-success text-white me-1">läuft</span> seit {{ r.begin|date('H:i', false) }} · {{ r.project ? r.project.name }}</div>
-                        <div class="d-flex gap-2 mb-3">
-                            {% if useFeierabend %}<a class="btn btn-danger btn-xl flex-fill" href="{{ path('wtl_today_feierabend') }}"><i class="fas fa-flag-checkered me-2"></i>Feierabend</a>{% endif %}
-                            <form method="post" action="{{ path('wtl_today_stop', {id: r.id}) }}" class="{{ useFeierabend ? '' : 'flex-fill' }}"><input type="hidden" name="_token" value="{{ token }}">
-                                <button class="btn {{ useFeierabend ? '' : 'btn-danger w-100' }} btn-xl" title="Nur stoppen"><i class="fas fa-stop"></i>{{ useFeierabend ? '' : ' Stopp' }}</button></form>
-                        </div>
-                    {% elseif stamp and siteTs %}
-                        <div class="d-flex gap-2 mb-3">
-                            <form method="post" action="{{ path('wtl_today_start', {id: siteTs.id}) }}" class="flex-fill"><input type="hidden" name="_token" value="{{ token }}">
-                                <button class="btn wtl-accent w-100 btn-xl"><i class="fas fa-play me-2"></i>Start</button></form>
-                            <a class="btn btn-xl" href="{{ path('timesheet_create') }}"><i class="fas fa-plus"></i></a>
-                        </div>
-                    {% else %}
-                        <a class="btn wtl-accent w-100 btn-xl mb-3" href="{{ path('timesheet_create') }}"><i class="fas fa-plus me-2"></i>Zeit eintragen</a>
-                    {% endif %}
-
-                    {% for t in todays %}
-                        <a class="wtl-entry {{ t.project and t.project.id in absenceProjects ? 'absence' }}" href="{{ path('timesheet_edit', {id: t.id}) }}">
-                            <span class="time">{{ t.begin|date('H:i', false) }} – {{ t.end ? t.end|date('H:i', false) : '…' }}</span>
-                            <span class="text-truncate"><span class="fw-bold">{{ t.project ? t.project.name }}</span>{% if t.activity %}<br><span class="small text-secondary">{{ t.activity.name }}</span>{% endif %}</span>
-                            <span class="dur">{{ t.end ? t.duration|duration : '' }}</span>
-                        </a>
-                    {% else %}
-                        <div class="text-secondary text-center py-2">Heute noch nichts eingetragen.</div>
-                    {% endfor %}
-
-                    {% if (useFeierabend and not (stamp and running|length > 0)) or (useReport and todays|length > 0) %}
-                        <div class="d-flex gap-2 mt-3">
-                            {% if useFeierabend and not (stamp and running|length > 0) %}<a class="btn flex-fill" href="{{ path('wtl_today_feierabend') }}"><i class="fas fa-flag-checkered me-1"></i>Tagesabschluss</a>{% endif %}
-                            {% if useReport and todays|length > 0 %}<a class="btn flex-fill" href="{{ path('wtl_report_day', {date: now|date('Y-m-d')}) }}"><i class="fas fa-file-signature me-1"></i>Bericht</a>{% endif %}
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-
-        {# Baustelle #}
-        <div class="col-lg-7">
-            {% if project %}
-                <div class="card mb-3">
-                    <div class="card-body">
-                        <div class="text-secondary small text-uppercase fw-bold" style="letter-spacing:.04em">{{ isCurrent ? 'Baustelle heute' : 'Zuletzt auf' }}</div>
-                        <a class="h2 d-block mb-0 text-reset" href="{{ path('wtl_site_project', {id: project.id}) }}">{{ project.name }} <i class="fas fa-chevron-right small text-secondary"></i></a>
-                        {% if project.customer and project.customer.name != project.name %}<div class="text-secondary">{{ project.customer.name }}</div>{% endif %}
-                        {% if access %}<div class="mt-2 p-2 rounded bg-yellow-lt"><i class="fas fa-key me-1"></i>{{ access }}</div>{% endif %}
-                        {% set nAct = 3 + (mapsQuery ? 1 : 0) + (phone ? 1 : 0) + (showPhotos ? 1 : 0) %}
-                        {% set colCls = nAct == 4 ? 'col-3' : (nAct == 5 ? 'col' : 'col-4 col-md') %}
-                        <div class="row g-2 mt-2">
-                            {% if mapsQuery %}<div class="{{ colCls }}"><a class="wtl-action" href="https://www.google.com/maps/dir/?api=1&destination={{ mapsQuery|url_encode }}" target="_blank" rel="noopener"><i class="fas fa-route"></i>Navi</a></div>{% endif %}
-                            {% if phone %}<div class="{{ colCls }}"><a class="wtl-action" href="tel:{{ phone|replace({' ': '', '/': '', '-': ''}) }}"><i class="fas fa-phone"></i>Anrufen</a></div>{% endif %}
-                            {% if showPhotos %}<div class="{{ colCls }}"><a class="wtl-action" href="{{ path('wtl_site_photos', {id: project.id}) }}"><i class="fas fa-camera"></i>Foto</a></div>{% endif %}
-                            <div class="{{ colCls }}"><a class="wtl-action" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'aufmass'}) }}"><i class="fas fa-ruler-combined"></i>Aufmaß</a></div>
-                            <div class="{{ colCls }}"><a class="wtl-action" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'material'}) }}"><i class="fas fa-boxes"></i>Material</a></div>
-                            <div class="{{ colCls }}"><a class="wtl-action" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'notiz'}) }}"><i class="fas fa-sticky-note"></i>Notiz</a></div>
-                        </div>
-                    </div>
-                </div>
-                {% if showTodos %}
-                    {% include '@WorkTimeLite/site/_todo_card.html.twig' with {project: project, todos: todos, back: path('wtl_today'), token: stoken} only %}
-                {% endif %}
-            {% else %}
-                <div class="card"><div class="card-body text-center text-secondary py-4">Noch keine Baustelle.<br><a class="btn mt-2" href="{{ path('wtl_site') }}"><i class="fas fa-hard-hat me-1"></i>Baustelle wählen</a></div></div>
-            {% endif %}
-        </div>
-    </div>
-
-    {% if dueMaint|length > 0 %}
-        <div class="alert alert-info py-2 mb-3"><div class="w-100">
-            <div class="fw-bold mb-1"><i class="fas fa-calendar-check me-1"></i>Wartung fällig</div>
-            {% for m in dueMaint %}<a class="btn btn-sm me-1 mb-1" href="{{ path('wtl_maint', {customer: m.customer_id}) }}">{{ m.title }} · {{ m.next_date|date('d.m.') }}</a>{% endfor %}
-        </div></div>
-    {% endif %}
-    {% if dueTests|length > 0 %}
-        <div class="alert alert-info py-2 mb-3"><div class="w-100">
-            <div class="fw-bold mb-1"><i class="fas fa-clipboard-check me-1"></i>Prüfung fällig</div>
-            {% for d in dueTests %}{% if d.project %}<a class="btn btn-sm me-1 mb-1" href="{{ path('wtl_site_doku', {id: d.project_id}) }}">{{ d.project.name }} · {{ d.next_date|date('m/Y') }}</a>{% endif %}{% endfor %}
-        </div></div>
-    {% endif %}
-
-    {# Kacheln #}
-    <div class="row g-2 mb-3">
-        {% if showTodos %}
-            <div class="col-6 col-lg-3"><a class="card wtl-tile" href="{{ path('wtl_site_todos') }}"><div class="card-body"><span class="ico bg-orange-lt"><i class="fas fa-tasks"></i></span><div><div class="num">{{ allOpenTodos }}</div><div class="small text-secondary">Restarbeiten</div></div></div></a></div>
         {% endif %}
-        <div class="col-6 col-lg-3"><a class="card wtl-tile" href="{{ path('wtl_site_orders') }}"><div class="card-body"><span class="ico bg-blue-lt"><i class="fas fa-truck"></i></span><div><div class="num">{{ openMaterial }}</div><div class="small text-secondary">Material offen</div></div></div></a></div>
-        {% if stockLow is not null %}
-            <div class="col-6 col-lg-3"><a class="card wtl-tile" href="{{ path('wtl_stock') }}"><div class="card-body"><span class="ico bg-red-lt"><i class="fas fa-boxes"></i></span><div><div class="num">{{ stockLow }}</div><div class="small text-secondary">Bus knapp</div></div></div></a></div>
-        {% endif %}
-        {% if useTools %}
-            <div class="col-6 col-lg-3"><a class="card wtl-tile" href="{{ path('wtl_tools') }}"><div class="card-body"><span class="ico bg-purple-lt"><i class="fas fa-tools"></i></span><div><div class="num">{{ toolsOut }}</div><div class="small text-secondary">Werkzeug draußen</div></div></div></a></div>
-        {% endif %}
-    </div>
-
-    <div class="row g-3 mb-3">
-        {% if runningSites|length > 0 %}
-            <div class="col-lg-7">
-                <div class="card h-100">
-                    <div class="card-header py-2"><strong><i class="fas fa-hard-hat me-2"></i>Laufende Baustellen</strong></div>
-                    <div class="list-group list-group-flush">
-                        {% for p in runningSites %}
-                            <a class="list-group-item list-group-item-action py-2 d-flex justify-content-between" href="{{ path('wtl_site_project', {id: p.id}) }}"><span><strong>{{ p.name }}</strong>{% if p.customer and p.customer.name != p.name %} <span class="text-secondary small">{{ p.customer.name }}</span>{% endif %}</span><i class="fas fa-chevron-right text-secondary"></i></a>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-        {% endif %}
+        {% for m in dueMaint %}<a class="wtl-pill mb-1 me-1" href="{{ path('wtl_maint', {customer: m.customer_id}) }}"><i class="fas fa-calendar-check text-azure"></i>{{ m.title }} · {{ m.next_date|date('d.m.') }}</a>{% endfor %}
+        {% for d in dueTests %}{% if d.project %}<a class="wtl-pill mb-1 me-1" href="{{ path('wtl_site_doku', {id: d.project_id}) }}"><i class="fas fa-clipboard-check text-azure"></i>Prüfung {{ d.project.name }} · {{ d.next_date|date('m/Y') }}</a>{% endif %}{% endfor %}
         {% if pack is not null %}
-            <div class="col-lg-5">
-                <form method="post" action="{{ path('wtl_today_pack') }}" class="d-flex gap-2">
-                    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="action" value="add">
-                    <input type="text" name="text" class="form-control" placeholder="Für morgen mitnehmen …" data-wtl-dictate>
-                    <button class="btn" title="Auf die Mitnehmen-Liste"><i class="fas fa-shopping-bag"></i></button>
-                </form>
-            </div>
+            <form method="post" action="{{ path('wtl_today_pack') }}" class="d-flex gap-2 mt-2">
+                <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="action" value="add">
+                <input type="text" name="text" class="form-control" placeholder="Für morgen mitnehmen …" data-wtl-dictate>
+                <button class="btn btn-primary" title="Auf die Mitnehmen-Liste"><i class="fas fa-plus"></i></button>
+            </form>
         {% endif %}
     </div>
+    {% endif %}
+</div>
+
+<div class="col-lg-7">
+    {# ---- Baustelle ---- #}
+    {% if project %}
+        <div class="wtl-box">
+            <div class="wtl-box-title">{{ isCurrent ? 'Baustelle heute' : 'Zuletzt auf' }}</div>
+            <a class="wtl-site-name d-flex align-items-center gap-2" href="{{ path('wtl_site_project', {id: project.id}) }}"><span class="text-truncate">{{ project.name }}</span><i class="fas fa-chevron-right small text-secondary"></i></a>
+            {% if project.customer and project.customer.name != project.name %}<div class="text-secondary">{{ project.customer.name }}</div>{% endif %}
+            {% if access %}<div class="mt-2 px-2 py-1 rounded" style="background:rgba(245,159,0,.15)"><i class="fas fa-key me-1 text-warning"></i>{{ access }}</div>{% endif %}
+            <div class="wtl-tiles mt-3">
+                {% if showPhotos %}<a class="wtl-t" href="{{ path('wtl_site_photos', {id: project.id}) }}"><span class="i"><i class="fas fa-camera"></i></span>Foto</a>{% endif %}
+                <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'aufmass'}) }}"><span class="i"><i class="fas fa-ruler-combined"></i></span>Aufmaß</a>
+                <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'material'}) }}"><span class="i"><i class="fas fa-boxes"></i></span>Material</a>
+                <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'notiz'}) }}"><span class="i"><i class="fas fa-sticky-note"></i></span>Notiz</a>
+                <a class="wtl-t" href="{{ path('wtl_site_doku', {id: project.id}) }}"><span class="i soft"><i class="fas fa-bolt"></i></span>Verteiler</a>
+                {% if mapsQuery %}<a class="wtl-t" href="https://www.google.com/maps/dir/?api=1&destination={{ mapsQuery|url_encode }}" target="_blank" rel="noopener"><span class="i soft"><i class="fas fa-route"></i></span>Navi</a>{% endif %}
+                {% if phone %}<a class="wtl-t" href="tel:{{ phone|replace({' ': '', '/': '', '-': ''}) }}"><span class="i soft"><i class="fas fa-phone"></i></span>Anrufen</a>{% endif %}
+            </div>
+        </div>
+        {% if showTodos %}
+            <details class="wtl-sec" data-key="today-todos" {{ openTodos > 0 ? 'open' }}>
+                <summary><i class="fas fa-tasks ic"></i>Noch zu machen{% if openTodos > 0 %}<span class="cnt hot">{{ openTodos }}</span>{% endif %}</summary>
+                <div class="wtl-sec-body">
+                    <div class="list-group list-group-flush">{% include '@WorkTimeLite/site/_todo_list.html.twig' with {todos: todos, back: path('wtl_today'), token: stoken} only %}</div>
+                    <form method="post" action="{{ path('wtl_site_todo_add', {id: project.id}) }}" class="d-flex gap-2 p-2">
+                        <input type="hidden" name="_token" value="{{ stoken }}"><input type="hidden" name="back" value="{{ path('wtl_today') }}">
+                        <input type="text" name="text" class="form-control" placeholder="z. B. Abdeckung Bad fehlt" autocomplete="off" data-wtl-dictate>
+                        <button class="btn btn-primary"><i class="fas fa-plus"></i></button>
+                    </form>
+                </div>
+            </details>
+        {% endif %}
+    {% else %}
+        <div class="wtl-box text-center text-secondary py-4">Noch keine Baustelle.<br><a class="btn mt-2" href="{{ path('wtl_site') }}"><i class="fas fa-hard-hat me-1"></i>Baustelle wählen</a></div>
+    {% endif %}
+
+    {# ---- Überblick ---- #}
+    <div class="wtl-stats c4 mb-3">
+        {% if showTodos %}<a class="wtl-stat" href="{{ path('wtl_site_todos') }}"><div class="n {{ allOpenTodos > 0 ? 'text-orange' }}">{{ allOpenTodos }}</div><div class="l"><i class="fas fa-tasks me-1"></i>Restarbeiten</div></a>{% endif %}
+        <a class="wtl-stat" href="{{ path('wtl_site_orders') }}"><div class="n">{{ openMaterial }}</div><div class="l"><i class="fas fa-truck me-1"></i>Material offen</div></a>
+        {% if stockLow is not null %}<a class="wtl-stat" href="{{ path('wtl_stock') }}"><div class="n {{ stockLow > 0 ? 'text-danger' }}">{{ stockLow }}</div><div class="l"><i class="fas fa-boxes me-1"></i>Bus knapp</div></a>{% endif %}
+        {% if useTools %}<a class="wtl-stat" href="{{ path('wtl_tools') }}"><div class="n">{{ toolsOut }}</div><div class="l"><i class="fas fa-tools me-1"></i>Werkzeug draußen</div></a>{% endif %}
+    </div>
+
+    {% if runningSites|length > 0 %}
+        <details class="wtl-sec" data-key="today-sites">
+            <summary><i class="fas fa-hard-hat ic"></i>Laufende Baustellen<span class="cnt">{{ runningSites|length }}</span></summary>
+            <div class="wtl-sec-body list-group list-group-flush">
+                {% for p in runningSites %}
+                    <a class="list-group-item list-group-item-action py-2 d-flex justify-content-between align-items-center" href="{{ path('wtl_site_project', {id: p.id}) }}"><span><b>{{ p.name }}</b>{% if p.customer and p.customer.name != p.name %} <span class="text-secondary small">{{ p.customer.name }}</span>{% endif %}</span><i class="fas fa-chevron-right text-secondary"></i></a>
+                {% endfor %}
+            </div>
+        </details>
+    {% endif %}
+</div>
 </div>
 {% endblock %}

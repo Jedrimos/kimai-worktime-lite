@@ -23,11 +23,44 @@
     @media (max-width: 991.98px) {
         .wtl-page .wtl-desktop-only { display: none !important; }
     }
+    /* ---------- Bausteine für alle Seiten (ruhig, große Ziele, dunkel/hell) ---------- */
+    .wtl-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .9rem; }
+    .wtl-head .wtl-back { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--tblr-border-color); color: inherit; flex: 0 0 auto; }
+    .wtl-head h1 { font-size: 1.35rem; font-weight: 800; margin: 0; line-height: 1.15; }
+    .wtl-head .wtl-sub { color: var(--tblr-secondary); font-size: .85rem; }
+    .wtl-box { background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color); border-radius: 16px; padding: 1rem; margin-bottom: .9rem; }
+    .wtl-box > .wtl-box-title { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--tblr-secondary); margin-bottom: .5rem; }
+    .wtl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .55rem; }
+    .wtl-t { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .75rem .25rem .6rem; border-radius: 14px; background: rgba(3,169,244,.08); color: inherit !important; text-decoration: none !important; font-weight: 600; font-size: .8rem; text-align: center; border: 0; width: 100%; }
+    .wtl-t:active { transform: scale(.97); }
+    .wtl-t .i { width: 44px; height: 44px; border-radius: 50%; background: #03a9f4; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+    .wtl-t .i.soft { background: rgba(3,169,244,.18); color: #03a9f4; }
+    .wtl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .55rem; }
+    @media (max-width: 575px) { .wtl-stats.c4 { grid-template-columns: repeat(2, 1fr); } }
+    .wtl-stat { border-radius: 14px; background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color); padding: .7rem .8rem; color: inherit !important; text-decoration: none !important; display: block; }
+    .wtl-stat .n { font-size: 1.5rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .wtl-stat .l { font-size: .78rem; color: var(--tblr-secondary); }
+    details.wtl-sec { background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color); border-radius: 16px; margin-bottom: .9rem; overflow: hidden; }
+    details.wtl-sec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .85rem 1rem; font-weight: 700; }
+    details.wtl-sec > summary::-webkit-details-marker { display: none; }
+    details.wtl-sec > summary .ic { color: #03a9f4; width: 1.2rem; text-align: center; }
+    details.wtl-sec > summary .cnt { font-weight: 700; font-size: .75rem; border-radius: 1rem; padding: .1rem .5rem; background: rgba(3,169,244,.15); color: #03a9f4; }
+    details.wtl-sec > summary .cnt.hot { background: #f76707; color: #fff; }
+    details.wtl-sec > summary::after { content: '\f078'; font-family: 'Font Awesome 5 Free', 'Font Awesome 6 Free'; font-weight: 900; margin-left: auto; font-size: .75rem; color: var(--tblr-secondary); transition: transform .2s; }
+    details.wtl-sec[open] > summary::after { transform: rotate(180deg); }
+    details.wtl-sec > .wtl-sec-body { border-top: 1px solid var(--tblr-border-color); }
+    .wtl-pill { display: inline-flex; align-items: center; gap: .35rem; border-radius: 1rem; padding: .2rem .65rem; font-size: .8rem; font-weight: 600; border: 1px solid var(--tblr-border-color); color: inherit; text-decoration: none; background: var(--tblr-bg-surface); }
+    .wtl-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 </style>
 <div class="wtl-page wtl-{{ wtl_width|default('normal') }}">
     {% block wtl %}{% endblock %}
 </div>
 <script>
+/* Abschnitte merken sich, ob sie auf- oder zugeklappt waren */
+document.querySelectorAll('details.wtl-sec[data-key]').forEach(function (d) {
+    try { var v = localStorage.getItem('wtl-sec-' + d.dataset.key); if (v === '1') { d.open = true; } if (v === '0') { d.open = false; } } catch (e) {}
+    d.addEventListener('toggle', function () { try { localStorage.setItem('wtl-sec-' + d.dataset.key, d.open ? '1' : '0'); } catch (e) {} });
+});
 /* Teilen: PDF holen und übers Handy-Teilen-Menü schicken (WhatsApp, Mail …); sonst einfach öffnen */
 document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-wtl-share]');
