@@ -125,7 +125,21 @@ final class BoardController extends AbstractController
                 $ma = preg_match('/\/\s*0?[,\.](\d+)/', $h, $m) ? (int) round((float) ('0.' . $m[1]) * 1000) : 30;
                 $typ = preg_match('/Typ\s*([ABF]|AC)/i', $h, $m) ? strtoupper($m[1]) : 'A';
                 $fiId = $uid();
-                $data['fi'][] = ['id' => $fiId, 'bem' => \in_array($bem, [25, 40, 63, 80], true) ? $bem : 40, 'typ' => $typ, 'ma' => \in_array($ma, [10, 30, 100, 300], true) ? $ma : 30, 'pole' => 4];
+                $fi = ['id' => $fiId, 'bem' => \in_array($bem, [25, 40, 63, 80], true) ? $bem : 40, 'typ' => $typ, 'ma' => \in_array($ma, [10, 30, 100, 300], true) ? $ma : 30, 'pole' => 4];
+                // so viele Plätze, wie in der Liste schon stecken (z. B. 12er-Schiene mit FI separat)
+                $te = 0;
+                foreach ($blk['children'] as $ch) {
+                    $te += preg_match('/3\s*P|3-pol/i', (string) $ch['device']) ? 3 : 1;
+                }
+                if ($te > 8) {
+                    foreach ([10, 12, 14, 16, 24] as $sl) {
+                        if ($te <= $sl) {
+                            $fi['slots'] = $sl;
+                            break;
+                        }
+                    }
+                }
+                $data['fi'][] = $fi;
             }
             $items = $blk['children'];
             if ($blk['kind'] === 'fils' || $blk['kind'] === 'other') {

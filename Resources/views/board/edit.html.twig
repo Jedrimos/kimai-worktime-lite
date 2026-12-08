@@ -69,6 +69,12 @@
 
 {# ---------- 3 FI ---------- #}
 <div data-pane="fi" class="d-none">
+    <div class="card mb-2"><div class="card-body py-2 d-flex align-items-center gap-2 flex-wrap">
+        <span class="fw-bold">Einspeisung</span>
+        <div class="btn-group" id="vp-supply"><button type="button" class="btn btn-sm" data-sup="3">3~ dreiphasig</button><button type="button" class="btn btn-sm" data-sup="1">1~ einphasig</button></div>
+        <span class="small text-secondary">1~: alles auf L1, FI 2-polig, z. B. 12er-Schiene mit FI separat</span>
+        <label class="form-check form-switch mb-0 ms-lg-auto"><input type="checkbox" class="form-check-input" data-opt="rk"><span class="form-check-label fw-bold">Reihenklemmen</span></label>
+    </div></div>
     <div class="alert alert-info py-2" id="vp-fi-info"></div>
     <div id="vp-filist"></div>
     <div class="d-flex gap-2 mt-2 flex-wrap">
@@ -76,7 +82,6 @@
         <button type="button" class="btn" id="vp-fi-auto"><i class="fas fa-magic me-1"></i>Anzahl vorschlagen</button>
     </div>
     <div class="card mt-3"><div class="card-body">
-        <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="rk"><span class="form-check-label">Reihenklemmen mit planen</span></label>
         <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="knx"><span class="form-check-label">KNX-Reserveklemme je FI-Block</span></label>
         <label class="form-check"><input type="checkbox" class="form-check-input" data-opt="nb"><span class="form-check-label">N-Brücke / Steckbrücken</span></label>
         <label class="form-check mb-0"><input type="checkbox" class="form-check-input" data-opt="keep"><span class="form-check-label">Reihenfolge wie eingegeben (sonst große Sicherungen zuerst)</span></label>
@@ -89,7 +94,7 @@
     <div class="card mb-3"><div class="card-body"><div class="vp-board" id="vp-board"></div>
         <div class="vp-small text-secondary">Farbe oben: <span style="color:#8d5524">■</span> L1 · ■ L2 · <span style="color:#999">■</span> L3 · <span style="color:#03a9f4">■</span> 3-polig</div></div></div>
     <div class="card mb-3"><div class="card-header"><h3 class="card-title">Belegung &amp; Beschriftung</h3></div><div class="table-responsive"><table class="table table-sm table-vcenter mb-0"><thead><tr><th>Pos.</th><th>Schutz</th><th>Ph.</th><th>Stromkreis</th><th>Leitung</th></tr></thead><tbody id="vp-table"></tbody></table></div></div>
-    <div class="card mb-3"><div class="card-header"><h3 class="card-title">Stückliste</h3></div><div class="list-group list-group-flush" id="vp-bom"></div></div>
+    <div class="card mb-3"><div class="card-header d-flex"><h3 class="card-title">Stückliste</h3><label class="form-check form-switch mb-0 ms-auto"><input type="checkbox" class="form-check-input" data-opt="rk"><span class="form-check-label">mit Reihenklemmen</span></label></div><div class="list-group list-group-flush" id="vp-bom"></div></div>
     <div class="d-flex gap-2 flex-wrap">
         <form method="post" action="{{ path('wtl_board_apply', {bid: b.id}) }}" class="vp-after-save flex-fill"><input type="hidden" name="_token" value="{{ token }}">
             <button class="btn btn-primary w-100"><i class="fas fa-list me-1"></i>In Stromkreisliste übernehmen</button></form>
@@ -118,7 +123,8 @@
     var QUICK = [['Steckdosen', 3, '1.5'], ['Licht', 3, '1.5'], ['Herd', 5, '2.5'], ['Waschmaschine', 3, '2.5'], ['Trockner', 3, '2.5'], ['Spülmaschine', 3, '2.5'], ['Backofen', 3, '2.5'], ['Rollladen', 5, '1.5'], ['Wallbox', 5, '6'], ['Durchlauferhitzer', 5, '6'], ['Außensteckdose', 3, '2.5']];
 
     function uid() { return Math.random().toString(36).slice(2, 10); }
-    function mkFI() { return {id: uid(), bem: 40, typ: 'A', ma: 30, pole: 4}; }
+    function one() { return d.opts.supply === '1'; }
+    function mkFI() { return one() ? {id: uid(), bem: 40, typ: 'A', ma: 30, pole: 2, slots: 12} : {id: uid(), bem: 40, typ: 'A', ma: 30, pole: 4}; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
     function kab(id) { return d.kabel.find(function (k) { return k.id === id; }); }
     function cableStr(k) { var c = k.adern + 'x' + String(k.qs).replace('.', ','); return H.shortCable && k.typ === 'NYM-J' ? c : k.typ + ' ' + c; }
@@ -127,7 +133,8 @@
     function kLabel(k) { return k.text + (k.room && k.text.indexOf(k.room) < 0 ? ' ' + k.room : ''); }
     function devLabel(s) { return s.reserve ? 'Reserve' : (s.fils ? 'FI/LS ' : '') + s.dev + (s.p3 ? ' 3P' : ''); }
     function te(s) { return s.p3 ? 3 : (s.fils ? 2 : 1); }
-    function fiMax(f) { return f.pole === 4 ? 8 : 10; }
+    // Plätze für LS hinter dem FI: frei wählbar (z. B. Eaton 1-phasig 12er-Schiene, FI separat), sonst üblich 8 bzw. 10
+    function fiMax(f) { return +f.slots || (f.pole === 4 ? 8 : 10); }
     function recommend(ids) {
         var ks = ids.map(kab).filter(Boolean), q = 1.5, five = false;
         ks.forEach(function (k) { q = Math.max(q, parseFloat(k.qs) || 1.5); if (k.adern >= 5) { five = true; } });
@@ -140,7 +147,7 @@
     // ---------- Verteilung (wie im E-Tool: große zuerst, Räume/Stockwerke zusammenhalten, Phasen ausgleichen) ----------
     function compute() {
         var groups = d.fi.map(function (f) { return {fi: f, items: [], te: 0, load: 0, ph: {L1: 0, L2: 0, L3: 0}}; });
-        var warn = [], normal = [], fils = [], res = [];
+        var warn = [], info = [], normal = [], fils = [], res = [];
         d.sich.forEach(function (s) { (s.reserve ? res : s.fils ? fils : normal).push(s); });
         var amp = function (s) { return parseInt(String(s.dev).replace(/\D/g, ''), 10) || 16; };
         var key = function (s, f) { var k = kab(s.kabel[0]); return k ? (f === 'r' ? k.floor + '/' + k.room : k.floor) : ''; };
@@ -158,7 +165,8 @@
                 warn.push('Kein Platz mehr für ' + devLabel(s) + ' – FI hinzufügen.');
                 z = groups.reduce(function (b, g, i) { return g.te < groups[b].te ? i : b; }, 0);
             }
-            var g = groups[z], ph = s.p3 ? '3P' : (s.phase && s.phase !== 'Auto' ? s.phase : Object.keys(g.ph).reduce(function (a, b) { return g.ph[a] <= g.ph[b] ? a : b; }));
+            if (s.p3 && one()) { warn.push(devLabel(s) + ' ist 3-polig – bei 1-phasiger Einspeisung nicht möglich.'); }
+            var g = groups[z], ph = s.p3 ? '3P' : one() ? 'L1' : (s.phase && s.phase !== 'Auto' ? s.phase : Object.keys(g.ph).reduce(function (a, b) { return g.ph[a] <= g.ph[b] ? a : b; }));
             g.items.push({s: s, ph: ph}); g.te += t; g.load += amp(s);
             if (ph === '3P') { g.ph.L1 += amp(s); g.ph.L2 += amp(s); g.ph.L3 += amp(s); } else { g.ph[ph] += amp(s); }
             (roomFI[key(s, 'r')] = roomFI[key(s, 'r')] || []).push(z); (floorFI[key(s, 'f')] = floorFI[key(s, 'f')] || []).push(z);
@@ -169,6 +177,17 @@
             if (z < 0) { z = groups.findIndex(function (g) { return fiMax(g.fi) - g.te >= 1; }); }
             if (z < 0) { warn.push('Kein Platz für Reserveplatz.'); return; }
             groups[z].items.push({s: s, ph: '—'}); groups[z].te += 1;
+        });
+        groups.forEach(function (g, gi) {
+            var n = g.items.filter(function (x) { return !x.s.reserve; }).length;
+            if (g.fi.pole === 4 && one()) { warn.push('Q' + (gi + 1) + ': 4-poliger FI bei 1-phasiger Einspeisung – meist 2-polig.'); }
+            if ((g.fi.pole === 4 && n > 6) || (g.fi.pole === 2 && n > 2)) { info.push('Q' + (gi + 1) + ': ' + n + ' Stromkreise – DIN 18015-2 empfiehlt max. ' + (g.fi.pole === 4 ? 6 : 2) + ' je ' + g.fi.pole + '-poligem FI (Empfehlung, kein Muss).'); }
+            g.items.forEach(function (x) {
+                x.s.kabel.map(kab).filter(Boolean).forEach(function (k) {
+                    if (/wallbox|ladestation|e-auto/i.test(k.text) && g.fi.typ !== 'B') { info.push('„' + k.text + '“ an Q' + (gi + 1) + ' (Typ ' + g.fi.typ + '): Wallbox braucht Typ B oder Typ A mit DC-Fehlerstromerkennung (RDC-DD) in der Box.'); }
+                    if (/\bbad\b|dusche/i.test(k.text) && g.fi.ma > 30) { warn.push('„' + k.text + '“: Bad braucht RCD ≤ 30 mA.'); }
+                });
+            });
         });
         d.kabel.forEach(function (k) { if (!d.sich.some(function (s) { return s.kabel.indexOf(k.id) >= 0; })) { warn.push('„' + kLabel(k) + '“ hat noch keine Sicherung.'); } });
         // Bezeichnung Q1F1 …, Zeilen für die Stromkreisliste
@@ -188,9 +207,9 @@
             var pos = 'Q' + (groups.length + i + 1), ks = s.kabel.map(kab).filter(Boolean);
             s._pos = pos;
             if (!ks.length) { rows.push({pos: pos, device: devLabel(s), ph: '', text: '–', cable: '', length: null}); }
-            ks.forEach(function (k) { rows.push({pos: pos, device: 'FI/LS ' + s.dev + ' ' + String((s.ma || 30) / 1000).replace('.', ',') + 'A', ph: s.phase && s.phase !== 'Auto' ? s.phase : 'L1', text: kLabel(k), cable: cableStr(k), length: k.length || null}); });
+            ks.forEach(function (k) { rows.push({pos: pos, device: 'FI/LS ' + s.dev + ' ' + String((s.ma || 30) / 1000).replace('.', ',') + 'A', ph: !one() && s.phase && s.phase !== 'Auto' ? s.phase : 'L1', text: kLabel(k), cable: cableStr(k), length: k.length || null}); });
         });
-        return {groups: groups, fils: fils, warn: warn, rows: rows, bom: bom(groups, fils, res)};
+        return {groups: groups, fils: fils, warn: warn, info: info, rows: rows, bom: bom(groups, fils, res)};
     }
 
     function bom(groups, fils, res) {
@@ -203,7 +222,7 @@
         Object.keys(lss).sort().forEach(function (l) { add(l, lss[l]); });
         fils.forEach(function (s) { add('FI/LS-Schalter ' + s.dev + ' ' + (s.ma || 30) + 'mA Typ ' + (s.ftyp || 'A'), 1); });
         groups.forEach(function (g) {
-            add(g.fi.pole === 4 ? 'Phasenschiene 3-phasig' : 'Phasenschiene 1-phasig', 1);
+            add('Phasenschiene ' + (one() || g.fi.pole === 2 ? '1-phasig' : '3-phasig') + ' ' + (fiMax(g.fi) + (g.fi.slots ? 0 : g.fi.pole)) + ' TE' + (g.fi.slots ? ' (FI separat)' : ' (FI auf der Schiene)'), 1);
             add('Abdeckkappe Phasenschiene (Endkappe)', 2);
             add('Abdeckkappe leere Polstelle', Math.max(0, fiMax(g.fi) - g.te));
         });
@@ -269,7 +288,7 @@
     });
 
     // ---------- Sicherungen ----------
-    function newSich(ids, opts) { var r = recommend(ids || []), s = {id: uid(), kabel: ids || [], dev: r.dev, p3: r.p3, phase: 'Auto', fils: false, reserve: false}; Object.assign(s, opts || {}); d.sich.push(s); return s; }
+    function newSich(ids, opts) { var r = recommend(ids || []), s = {id: uid(), kabel: ids || [], dev: r.dev, p3: r.p3 && !one(), phase: 'Auto', fils: false, reserve: false}; Object.assign(s, opts || {}); d.sich.push(s); return s; }
     document.getElementById('vp-add-sich').addEventListener('click', function () { newSich([]); changed(); });
     document.getElementById('vp-add-res').addEventListener('click', function () { newSich([], {reserve: true, dev: 'B16'}); changed(); });
     var paneS = document.querySelector('[data-pane="sich"]');
@@ -297,8 +316,13 @@
 
     // ---------- FI ----------
     document.getElementById('vp-add-fi').addEventListener('click', function () { d.fi.push(mkFI()); changed(); });
+    document.querySelectorAll('#vp-supply [data-sup]').forEach(function (b) { b.addEventListener('click', function () {
+        d.opts.supply = b.dataset.sup;
+        if (one()) { d.fi.forEach(function (f) { if (f.pole === 4) { f.pole = 2; } if (!f.slots) { f.slots = 12; } }); d.sich.forEach(function (s) { s.phase = 'Auto'; }); }
+        changed();
+    }); });
     document.getElementById('vp-fi-auto').addEventListener('click', function () {
-        var need = d.sich.filter(function (s) { return !s.fils; }).reduce(function (a, s) { return a + te(s); }, 0), n = Math.max(1, Math.ceil(need / 8));
+        var need = d.sich.filter(function (s) { return !s.fils; }).reduce(function (a, s) { return a + te(s); }, 0), per = fiMax(d.fi[0] || mkFI()), n = Math.max(1, Math.ceil(need / per));
         while (d.fi.length < n) { d.fi.push(mkFI()); }
         while (d.fi.length > n) { d.fi.pop(); }
         changed();
@@ -308,6 +332,7 @@
         var el = e.target;
         if (el.dataset.opt) { d.opts[el.dataset.opt] = el.checked; changed(); return; }
         var f = d.fi.find(function (x) { return x.id === el.dataset.fi; }); if (!f) { return; }
+        if (el.dataset.f === 'slots') { if (el.value) { f.slots = +el.value; } else { delete f.slots; } changed(); return; }
         f[el.dataset.f] = el.dataset.f === 'typ' ? el.value : +el.value; changed();
     });
     paneF.addEventListener('click', function (e) { var b = e.target.closest('[data-delfi]'); if (b) { d.fi = d.fi.filter(function (x) { return x.id !== b.dataset.delfi; }); changed(); } });
@@ -345,7 +370,7 @@
                 + '<label class="form-check form-check-inline mb-0 vp-small"><input type="checkbox" class="form-check-input" data-s="' + s.id + '" data-f="fils"' + (s.fils ? ' checked' : '') + '>FI/LS</label>'
                 + (s.fils ? '<select class="form-select form-select-sm" style="width:5rem" data-s="' + s.id + '" data-f="ma">' + opt([30, 10, 100, 300], s.ma || 30, function (x) { return x + 'mA'; }) + '</select>' : '')
                 + (!s.fils ? '<select class="form-select form-select-sm" style="width:5.2rem" data-s="' + s.id + '" data-f="fi" title="An welchen FI"><option value="">FI auto</option>' + d.fi.map(function (f, fi) { return '<option value="' + f.id + '"' + (s.fi === f.id ? ' selected' : '') + '>an Q' + (fi + 1) + '</option>'; }).join('') + '</select>' : '')
-                + (!s.p3 ? '<select class="form-select form-select-sm" style="width:4.8rem" data-s="' + s.id + '" data-f="phase">' + opt(['Auto', 'L1', 'L2', 'L3'], s.phase || 'Auto') + '</select>' : '')
+                + (!s.p3 && !one() ? '<select class="form-select form-select-sm" style="width:4.8rem" data-s="' + s.id + '" data-f="phase">' + opt(['Auto', 'L1', 'L2', 'L3'], s.phase || 'Auto') + '</select>' : '')
                 + '<span class="ms-auto"></span>' + (off ? '<button class="btn btn-sm btn-ghost-warning p-1" data-act="rec" data-s="' + s.id + '" title="Empfehlung übernehmen">→ ' + r.dev + (r.p3 ? ' 3P' : '') + '</button>' : '')
                 + '<button class="btn btn-sm btn-ghost-danger p-1" data-act="dels" data-s="' + s.id + '"><i class="fas fa-times"></i></button>'
                 + '<div class="w-100">' + (s.kabel.map(kab).filter(Boolean).map(function (k) { return '<span class="vp-chip">' + esc(kLabel(k)) + ' <span class="text-secondary">' + esc(cableStr(k)) + '</span><button data-act="unk" data-s="' + s.id + '" data-k="' + k.id + '">×</button></span>'; }).join('') || '<span class="small text-secondary">leer – Kabel oben zuordnen</span>') + '</div></div>';
@@ -360,11 +385,13 @@
                 + '<select class="form-select form-select-sm" style="width:5rem" data-fi="' + f.id + '" data-f="typ">' + opt(['A', 'F', 'B', 'AC'], f.typ, function (x) { return 'Typ ' + x; }) + '</select>'
                 + '<select class="form-select form-select-sm" style="width:5.5rem" data-fi="' + f.id + '" data-f="ma">' + opt([30, 10, 100, 300], f.ma, function (x) { return x + 'mA'; }) + '</select>'
                 + '<select class="form-select form-select-sm" style="width:4.5rem" data-fi="' + f.id + '" data-f="pole">' + opt([4, 2], f.pole, function (x) { return x + 'P'; }) + '</select>'
+                + '<select class="form-select form-select-sm" style="width:7.4rem" data-fi="' + f.id + '" data-f="slots" title="Plätze für Sicherungen hinter diesem FI">' + opt(['', 4, 6, 8, 10, 12, 14, 16, 24], f.slots || '', function (x) { return x === '' ? 'Plätze: auto (' + (f.pole === 4 ? 8 : 10) + ')' : x + ' Plätze'; }) + '</select>'
                 + '<span class="small text-secondary ms-auto">' + (g ? g.te : 0) + '/' + fiMax(f) + ' TE</span><button class="btn btn-sm btn-ghost-danger p-1" data-delfi="' + f.id + '"><i class="fas fa-times"></i></button></div>';
         }).join('') + '</div>';
         document.querySelectorAll('[data-opt]').forEach(function (c) { c.checked = !!d.opts[c.dataset.opt]; });
+        document.querySelectorAll('#vp-supply [data-sup]').forEach(function (b) { b.classList.toggle('btn-primary', (d.opts.supply || '3') === b.dataset.sup); });
         // Plan
-        document.getElementById('vp-warn').innerHTML = p.warn.length ? '<div class="alert alert-warning py-2">' + p.warn.map(esc).join('<br>') + '</div>' : '';
+        document.getElementById('vp-warn').innerHTML = (p.warn.length ? '<div class="alert alert-warning py-2">' + p.warn.map(esc).join('<br>') + '</div>' : '') + (p.info.length ? '<div class="alert alert-info py-2 small">' + p.info.map(esc).join('<br>') + '</div>' : '');
         var dev = function (cls, w, top, mid, bot) { return '<div class="vp-dev ' + cls + '" style="width:' + (w * 46 + (w - 1) * 2) + 'px"><span>' + esc(top) + '</span><b>' + esc(mid) + '</b><span>' + esc(bot) + '</span></div>'; };
         document.getElementById('vp-board').innerHTML = p.groups.map(function (g, gi) {
             var h = dev('fi', g.fi.pole === 4 ? 2 : 1, 'Q' + (gi + 1), 'FI ' + g.fi.bem + 'A', g.fi.ma + 'mA Typ ' + g.fi.typ);
