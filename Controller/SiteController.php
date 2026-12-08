@@ -758,6 +758,12 @@ final class SiteController extends AbstractController
         }
         $l = trim(str_replace(',', '.', (string) $request->request->get('length')));
         $out['length'] = is_numeric($l) ? round((float) $l, 1) : null;
+        // 1- oder 3-polig: am Schutzorgan als " 3P" vermerken (versteht auch Check, Prüfprotokoll und Planer)
+        $poles = (string) $request->request->get('poles');
+        if (($poles === '1' || $poles === '3') && $out['device'] !== null && !\KimaiPlugin\WorkTimeLiteBundle\Service\CircuitLayout::isFi($out['device'])) {
+            $base = trim((string) preg_replace('/\s*(3[- ]?pol\.?|3P|dreipolig)\s*$/i', '', $out['device']));
+            $out['device'] = $poles === '3' ? $base . ' 3P' : $base;
+        }
 
         return $out;
     }

@@ -28,6 +28,7 @@
     <a class="btn" href="{{ path('wtl_site_doku', {id: project.id}) }}"><i class="fas fa-chevron-left me-1"></i>Doku</a>
     <input id="vp-name" class="form-control" style="max-width: 14rem" value="{{ b.name }}" title="Name des Verteilers">
     <span class="text-secondary small ms-auto" id="vp-saved"></span>
+    <form method="post" action="{{ path('wtl_board_delete', {bid: b.id}) }}" class="m-0"><input type="hidden" name="_token" value="{{ token }}"><button class="btn btn-ghost-danger btn-icon" title="Verteiler löschen (rückgängig möglich)"><i class="fas fa-trash"></i></button></form>
 </div>
 <div class="vp-tabs">
     <button class="btn" data-tab="kabel"><i class="fas fa-plug me-1"></i>Kabel <span class="badge ms-1" id="c-kabel"></span></button>

@@ -5,7 +5,10 @@
     <details class="list-group-item py-2 wtl-c-row" id="c{{ r.id }}">
         <summary class="d-flex gap-2 align-items-center" style="list-style:none;cursor:pointer">
             <span class="fw-bold" style="min-width:2.8rem">{{ r.pos }}</span>
-            <span class="badge {{ r.description|lower == 'reserve' ? 'bg-secondary-lt' : 'bg-azure-lt' }}" style="min-width:3.6rem">{{ r.device ?: '–' }}</span>
+            {% set p3 = (r.device ?? '') matches '/\\b3[- ]?(pol|p)\\b|3P\\b/i' %}
+            {% set isfi = (r.device ?? '') matches '/^\\s*(FI|RCD)/i' %}
+            <span class="badge {{ r.description|lower == 'reserve' ? 'bg-secondary-lt' : 'bg-azure-lt' }}" style="min-width:3.6rem">{{ r.device ? r.device|replace({' 3P': '', ' 3-pol.': '', ' 3-pol': ''}) : '–' }}</span>
+            {% if r.device and not isfi %}<span class="badge {{ p3 ? 'bg-azure text-white' : 'bg-secondary-lt' }}" title="{{ p3 ? '3-polig (3 Phasen)' : '1-polig (1 Phase)' }}" style="min-width:1.9rem">{{ p3 ? '3~' : '1~' }}</span>{% endif %}
             <span class="flex-fill">{{ r.description }}{% if r.cable or r.length %}<br><small class="text-secondary">{{ r.cable }}{% if r.length %} · {{ r.length|number_format(1, ',', '')|trim('0', 'right')|trim(',', 'right') }} m{% endif %}</small>{% endif %}
                 {% if r.check.status == 'fail' or r.check.status == 'warn' %}<br><small class="{{ r.check.status == 'fail' ? 'text-danger' : 'text-warning' }}"><i class="fas fa-exclamation-triangle me-1"></i>{{ r.check.notes|join(' · ') }}</small>{% endif %}
             </span>
@@ -16,7 +19,13 @@
             <input type="hidden" name="_token" value="{{ token }}">
             <input type="hidden" name="board" value="{{ r.board }}">
             <div class="col-4"><label class="form-label small mb-0">Pos.</label><input type="text" name="pos" class="form-control form-control-sm" value="{{ r.pos }}"></div>
+            {% set p3e = (r.device ?? '') matches '/\\b3[- ]?(pol|p)\\b|3P\\b/i' %}
+            {% if (r.device ?? '') matches '/^\\s*(FI|RCD)/i' %}
             <div class="col-8"><label class="form-label small mb-0">Schutz</label><input type="text" name="device" class="form-control form-control-sm" value="{{ r.device }}" list="wtl-devices"></div>
+            {% else %}
+            <div class="col-4"><label class="form-label small mb-0">Schutz</label><input type="text" name="device" class="form-control form-control-sm" value="{{ r.device|replace({' 3P': '', ' 3-pol.': '', ' 3-pol': ''}) }}" list="wtl-devices"></div>
+            <div class="col-4"><label class="form-label small mb-0">Pole</label><select name="poles" class="form-select form-select-sm"><option value="1" {{ not p3e ? 'selected' }}>1-polig</option><option value="3" {{ p3e ? 'selected' }}>3-polig</option></select></div>
+            {% endif %}
             <div class="col-12"><input type="text" name="description" class="form-control form-control-sm" value="{{ r.description }}" placeholder="Was hängt dran?" list="wtl-desc"></div>
             <div class="col-7"><input type="text" name="cable" class="form-control form-control-sm" value="{{ r.cable }}" list="wtl-cables" placeholder="Leitung"></div>
             <div class="col-5"><input type="text" name="length" class="form-control form-control-sm" inputmode="decimal" value="{{ r.length }}" placeholder="Länge m"></div>
@@ -118,6 +127,11 @@
         <div class="col-5" data-for="child loose fils"><input type="text" name="cable" class="form-control" placeholder="Leitung" list="wtl-cables" id="wtl-cab"></div>
     </div>
     <div class="d-flex flex-wrap gap-1 mb-2" id="wtl-dev-chips"></div>
+    <input type="hidden" name="poles" id="wtl-poles" value="1">
+    <div class="btn-group w-100 mb-2" data-for="child loose" id="wtl-pole-btns">
+        <button type="button" class="btn" data-poles="1"><b>1~</b>&nbsp; 1-polig</button>
+        <button type="button" class="btn" data-poles="3"><b>3~</b>&nbsp; 3-polig</button>
+    </div>
     <div class="row g-2 mb-2" data-for="child loose fils">
         <div class="col-5"><input type="text" name="length" class="form-control" inputmode="decimal" placeholder="Länge m"></div>
         <div class="col-7"><button type="button" class="btn w-100" id="wtl-reserve"><i class="fas fa-ban me-1"></i>Reserve</button></div>
@@ -125,13 +139,17 @@
     <button class="btn btn-primary w-100 btn-lg" id="wtl-add-btn"></button>
 </form>
 <datalist id="wtl-boards">{% for b in structure|keys %}{% if b %}<option value="{{ b }}">{% endif %}{% endfor %}</datalist>
-<datalist id="wtl-devices">{% for d in habits.devices|merge(['B10','B13','B16','B20','B25','B32','C16','B16 3-pol.', habits.fi, 'FI 40A/0,03A Typ B', 'FI/LS B16 0,03A', 'FI/LS B10 0,03A', 'SPD Typ 1+2', 'Hauptschalter']) %}<option value="{{ d }}">{% endfor %}</datalist>
+<datalist id="wtl-devices">{% for d in habits.devices|merge(['B10','B13','B16','B20','B25','B32','C16', habits.fi, 'FI 40A/0,03A Typ B', 'FI/LS B16 0,03A', 'FI/LS B10 0,03A', 'SPD Typ 1+2', 'Hauptschalter']) %}<option value="{{ d }}">{% endfor %}</datalist>
 <datalist id="wtl-cables">{% for c in habits.cables|merge(['3x1,5','3x2,5','5x1,5','5x2,5','5x4','5x6','5x10','NYY-J 5x16','J-Y(St)Y 2x2x0,8']) %}<option value="{{ c }}">{% endfor %}</datalist>
 <datalist id="wtl-desc">{% for d in habits.descriptions %}<option value="{{ d }}">{% endfor %}</datalist>
 <script>
 (function () {
-    var H = {{ habits|json_encode|raw }}, form = document.getElementById('wtl-add'), dev = document.getElementById('wtl-dev'), cab = document.getElementById('wtl-cab'), devAuto = true;
-    var LS = (H.devices || []).filter(function (d) { return !/FI|RCD/i.test(d); }).concat(['B10', 'B13', 'B16', 'B20', 'B25', 'B32']).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, 7);
+    var H = {{ habits|json_encode|raw }}, form = document.getElementById('wtl-add'), dev = document.getElementById('wtl-dev'), cab = document.getElementById('wtl-cab'), devAuto = true, polesAuto = true;
+    function base(d) { return String(d || '').replace(/\s*(3[- ]?pol\.?|3P|dreipolig)\s*$/i, '').trim(); }
+    function is3(d) { return /\b3[- ]?(pol|p)\b|3P\b/i.test(String(d || '')); }
+    function setPoles(n, manual) { document.getElementById('wtl-poles').value = n; if (manual) { polesAuto = false; } document.querySelectorAll('#wtl-pole-btns [data-poles]').forEach(function (b) { b.classList.toggle('btn-primary', b.dataset.poles === String(n)); }); }
+    document.querySelectorAll('#wtl-pole-btns [data-poles]').forEach(function (b) { b.addEventListener('click', function () { setPoles(b.dataset.poles, true); }); });
+    var LS = (H.devices || []).filter(function (d) { return !/FI|RCD/i.test(d); }).map(base).concat(['B10', 'B13', 'B16', 'B20', 'B25', 'B32']).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, 7);
     var FI = [H.fi || 'FI 40A/0,03A', 'FI 63A/0,03A', 'FI 40A/0,03A Typ B'].filter(function (d, i, a) { return a.indexOf(d) === i; });
     var FILS = ['FI/LS B16 0,03A', 'FI/LS B10 0,03A', 'FI/LS B20 0,03A', 'FI/LS C16 0,03A'];
     function chips(list) { document.getElementById('wtl-dev-chips').innerHTML = list.map(function (d) { return '<button type="button" class="wtl-chip' + (d === dev.value ? ' on' : '') + '" data-dev="' + d.replace(/"/g, '&quot;') + '">' + d + '</button>'; }).join(''); }
@@ -144,7 +162,7 @@
         form.querySelectorAll('[data-for]').forEach(function (el) { el.classList.toggle('d-none', el.dataset.for.split(' ').indexOf(kind) < 0); });
         document.getElementById('wtl-add-title').textContent = kind === 'fi' ? 'Neuer FI ' + o.pos : kind === 'fils' ? 'Neuer FI/LS ' + o.pos : (kind === 'child' ? 'Sicherung ' + o.pos + ' an Q' + o.q : 'Sicherung ' + o.pos + ' ohne FI');
         document.getElementById('wtl-add-btn').innerHTML = '<i class="fas fa-plus me-1"></i>' + o.pos + ' anlegen';
-        form.description.value = ''; form.length.value = ''; cab.value = ''; devAuto = true;
+        form.description.value = ''; form.length.value = ''; cab.value = ''; devAuto = true; polesAuto = true; setPoles(1);
         dev.value = kind === 'fi' ? FI[0] : kind === 'fils' ? FILS[0] : '';
         chips(kind === 'fi' ? FI : kind === 'fils' ? FILS : LS);
         document.querySelectorAll('#wtl-cable-chips .wtl-chip').forEach(function (c) { c.classList.remove('on'); });
@@ -158,8 +176,13 @@
         document.querySelectorAll('#wtl-cable-chips .wtl-chip').forEach(function (c) { c.classList.toggle('on', c.dataset.cable === v); });
         if (devAuto && form.mode.value !== 'q') {
             var d = (H.cableDevice || {})[v];
-            if (!d) { var m = v.match(/(\d+)\s*[x×]\s*([\d,\.]+)/i), qs = m ? parseFloat(m[2].replace(',', '.')) : 0, five = m && +m[1] >= 5; d = qs >= 6 ? 'B32' : qs >= 4 ? 'B25' : qs >= 2.5 ? (five ? 'B16 3-pol.' : 'B20') : 'B16'; }
-            dev.value = d; chips(LS.indexOf(d) < 0 ? [d].concat(LS) : LS);
+            if (!d) { var m = v.match(/(\d+)\s*[x×]\s*([\d,\.]+)/i), qs = m ? parseFloat(m[2].replace(',', '.')) : 0, five = m && +m[1] >= 5; d = qs >= 6 ? 'B32' : qs >= 4 ? 'B25' : qs >= 2.5 ? (five ? 'B16' : 'B20') : 'B16'; }
+            if (polesAuto) { setPoles(is3(d) ? 3 : 1); }
+            d = base(d); dev.value = d; chips(LS.indexOf(d) < 0 ? [d].concat(LS) : LS);
+        }
+        if (polesAuto && form.mode.value !== 'q') {
+            var mm = v.match(/(\d+)\s*[x×]\s*([\d,\.]+)/i);
+            if (mm) { setPoles(+mm[1] >= 5 && parseFloat(mm[2].replace(',', '.')) >= 2.5 ? 3 : (is3((H.cableDevice || {})[v]) ? 3 : 1)); }
         }
     }
     document.getElementById('wtl-cable-chips').addEventListener('click', function (e) { var c = e.target.closest('[data-cable]'); if (c) { setCable(c.dataset.cable); } });
