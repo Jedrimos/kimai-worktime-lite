@@ -36,6 +36,8 @@ final class ReportController extends AbstractController
         private readonly CustomFields $customFields,
         private readonly Settings $settings,
         private readonly HtmlToPdfConverter $pdfConverter,
+        private readonly \KimaiPlugin\WorkTimeLiteBundle\Service\DayPlanRepository $store,
+        private readonly \KimaiPlugin\WorkTimeLiteBundle\Service\BusinessRepository $kv,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     )
@@ -158,6 +160,76 @@ final class ReportController extends AbstractController
         ];
     }
 
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed>|null $edit
+     * @return array<string, mixed>
+     */
+    private static function applyEdit(array $data, ?array $edit): array
+    {
+        if ($edit !== null) {
+            foreach (['site', 'hours', 'aufmass', 'regie', 'text'] as $k) {
+                if (\array_key_exists($k, $edit)) {
+                    $data[$k] = $edit[$k];
+                }
+            }
+            $data['checked'] = true;
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function dayPages(User $user, \DateTimeImmutable $d): array
+    {
+        $edits = $this->store->reports($user->getId(), $d->format('Y-m-d'));
+        $pages = [];
+        foreach ($this->dayGroups($user, $d) as $pid => $g) {
+            $pages[] = self::applyEdit($this->build($user, $g['project'], $d, $g['entries']), $edits[$pid] ?? null);
+        }
+
+        return $pages;
+    }
+
+    /**
+     * Letzter Arbeitstag vor $before mit Baustellen-Einträgen (max. 14 Tage zurück).
+     */
+    private function lastWorkday(User $user, \DateTimeImmutable $before): ?\DateTimeImmutable
+    {
+        for ($d = $before->modify('-1 day'), $n = 0; $n < 14; $d = $d->modify('-1 day'), $n++) {
+            if ($this->dayGroups($user, $d) !== []) {
+                return $d;
+            }
+        }
+
+        return null;
+    }
+
+    #[Route(path: '/daypdf', name: 'wtl_report_day_pdf', methods: ['GET'])]
+    public function dayPdf(Request $request): Response
+    {
+        $this->deny();
+        $user = $this->getUser();
+        $tz = new \DateTimeZone($user->getTimezone());
+        try {
+            $date = (new \DateTimeImmutable((string) $request->query->get('date', 'yesterday'), $tz))->setTime(0, 0);
+        } catch (\Exception) {
+            $date = new \DateTimeImmutable('yesterday', $tz);
+        }
+        $pages = $this->dayPages($user, $date);
+        if ($pages === []) {
+            return $this->redirectToRoute('wtl_report', ['month' => $date->format('Y-m-01'), 'none' => $date->format('Y-m-d')]);
+        }
+        $sent = (string) $this->kv->get($user->getId(), 'report_sent', '');
+        if ($sent < $date->format('Y-m-d')) {
+            $this->kv->set($user->getId(), 'report_sent', $date->format('Y-m-d'));
+        }
+
+        return $this->pdf($user, $pages, 'Baustellenberichte ' . $date->format('Y-m-d'));
+    }
+
     #[Route(path: '', name: 'wtl_report', methods: ['GET'])]
     public function index(Request $request): Response
     {
@@ -166,16 +238,32 @@ final class ReportController extends AbstractController
         $tz = new \DateTimeZone($user->getTimezone());
         $month = new \DateTimeImmutable((string) $request->query->get('month', 'first day of this month'), $tz);
         $month = $month->modify('first day of this month')->setTime(0, 0);
+        $keys = $this->store->reportKeys($user->getId(), $month->format('Y-m-d'), $month->modify('+1 month')->format('Y-m-d'));
         $days = [];
         for ($d = $month; $d < $month->modify('+1 month'); $d = $d->modify('+1 day')) {
+            $sites = [];
             foreach ($this->dayGroups($user, $d) as $pid => $g) {
-                $days[] = ['date' => $d, 'project' => $g['project'], 'hours' => array_sum(array_map(fn ($t) => $t->getDuration(), $g['entries'])) / 3600];
+                $sites[] = ['project' => $g['project'], 'hours' => array_sum(array_map(fn ($t) => $t->getDuration(), $g['entries'])) / 3600, 'checked' => isset($keys[$d->format('Y-m-d') . '|' . $pid])];
+            }
+            if ($sites !== []) {
+                $days[] = ['date' => $d, 'sites' => $sites];
+            }
+        }
+        $last = $this->lastWorkday($user, new \DateTimeImmutable('today', $tz));
+        $lastSites = [];
+        if ($last !== null) {
+            $lk = $this->store->reportKeys($user->getId(), $last->format('Y-m-d'), $last->modify('+1 day')->format('Y-m-d'));
+            foreach ($this->dayGroups($user, $last) as $pid => $g) {
+                $lastSites[] = ['project' => $g['project'], 'checked' => isset($lk[$last->format('Y-m-d') . '|' . $pid])];
             }
         }
 
         return $this->render('@WorkTimeLite/report/index.html.twig', [
             'month' => $month,
             'days' => array_reverse($days),
+            'last' => $last,
+            'lastSites' => $lastSites,
+            'sent' => (string) $this->kv->get($user->getId(), 'report_sent', ''),
             'hasSignature' => $this->signaturePath($user) !== null,
         ]);
     }
@@ -196,7 +284,8 @@ final class ReportController extends AbstractController
         if (!isset($groups[$pid])) {
             return $this->redirectToRoute('wtl_report', ['month' => $date->format('Y-m-01'), 'none' => $date->format('Y-m-d')]);
         }
-        $data = $this->build($user, $groups[$pid]['project'], $date, $groups[$pid]['entries']);
+        $edits = $this->store->reports($user->getId(), $date->format('Y-m-d'));
+        $data = self::applyEdit($this->build($user, $groups[$pid]['project'], $date, $groups[$pid]['entries']), $edits[$pid] ?? null);
 
         if ($request->isMethod('POST')) {
             $data['site'] = trim((string) $request->request->get('site', $data['site']));
@@ -204,6 +293,19 @@ final class ReportController extends AbstractController
             $data['aufmass'] = $request->request->get('aufmass') === 'ja';
             $data['regie'] = $request->request->get('regie') === 'ja';
             $data['text'] = trim((string) $request->request->get('text'));
+            $this->store->saveReport($user->getId(), $date->format('Y-m-d'), $pid, ['site' => $data['site'], 'hours' => $data['hours'], 'aufmass' => $data['aufmass'], 'regie' => $data['regie'], 'text' => $data['text']]);
+            if ($request->request->get('do') === 'save') {
+                foreach ($groups as $opid => $g) {
+                    if (!isset($edits[$opid]) && $opid !== $pid) {
+                        $this->addFlash('success', 'Gespeichert – weiter mit ' . $g['project']->getName());
+
+                        return $this->redirectToRoute('wtl_report_day', ['date' => $date->format('Y-m-d'), 'project' => $opid]);
+                    }
+                }
+                $this->addFlash('success', 'Alle Berichte vom ' . $date->format('d.m.') . ' geprüft.');
+
+                return $this->redirectToRoute('wtl_report', ['month' => $date->format('Y-m-01')]);
+            }
 
             return $this->pdf($user, [$data], 'Baustellenbericht ' . $date->format('Y-m-d') . ' ' . $groups[$pid]['project']->getName());
         }
@@ -211,6 +313,7 @@ final class ReportController extends AbstractController
         return $this->render('@WorkTimeLite/report/day.html.twig', [
             'data' => $data,
             'others' => array_filter($groups, fn ($g) => $g['project']->getId() !== $pid),
+            'checkedIds' => array_keys($edits),
             'hasSignature' => $this->signaturePath($user) !== null,
         ]);
     }
@@ -224,9 +327,7 @@ final class ReportController extends AbstractController
         $month = (new \DateTimeImmutable((string) $request->query->get('month', 'first day of this month'), $tz))->modify('first day of this month')->setTime(0, 0);
         $pages = [];
         for ($d = $month; $d < $month->modify('+1 month'); $d = $d->modify('+1 day')) {
-            foreach ($this->dayGroups($user, $d) as $g) {
-                $pages[] = $this->build($user, $g['project'], $d, $g['entries']);
-            }
+            array_push($pages, ...$this->dayPages($user, $d));
         }
 
         return $this->pdf($user, $pages, 'Baustellenberichte ' . $month->format('Y-m'));

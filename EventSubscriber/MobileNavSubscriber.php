@@ -184,7 +184,7 @@ final class MobileNavSubscriber implements EventSubscriberInterface
     }, true);
     document.addEventListener('submit', function (e) {
         var f = e.target;
-        if (!f.hasAttribute || !f.hasAttribute('data-wtl-pdf') || !mobile()) { return; }
+        if (!f.hasAttribute || !f.hasAttribute('data-wtl-pdf') || !mobile() || (e.submitter && e.submitter.hasAttribute('data-wtl-nopdf'))) { return; }
         e.preventDefault();
         view(fetch(f.action || location.href, {method: 'POST', body: new FormData(f), credentials: 'same-origin'}), f.getAttribute('data-wtl-name') || '', null);
     }, true);

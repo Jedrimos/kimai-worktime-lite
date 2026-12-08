@@ -2,6 +2,7 @@
 {% set wtl_width = 'narrow' %}
 {% block page_title %}Baustellenbericht{% endblock %}
 {% block wtl %}
+{% if data.checked|default(false) %}<div class="small text-azure mb-2"><i class="fas fa-check me-1"></i>schon geprüft</div>{% endif %}
 <form method="post" target="_blank" class="card mb-3" id="wtl-report-form" data-wtl-pdf data-wtl-name="Baustellenbericht.pdf">
     <div class="card-body">
         <div class="mb-2"><label class="form-label">Baustelle</label><input type="text" name="site" class="form-control" value="{{ data.site }}"></div>
@@ -29,7 +30,8 @@
         <label class="form-label">Tätigkeit</label>
         <textarea name="text" class="form-control mb-3" rows="7" data-wtl-dictate>{{ data.text }}</textarea>
         <div class="d-flex gap-2">
-            <button class="btn btn-primary btn-lg flex-fill"><i class="fas fa-file-pdf me-2"></i>PDF erstellen</button>
+            <button class="btn btn-primary btn-lg flex-fill" name="do" value="save" formtarget="_self" data-wtl-nopdf><i class="fas fa-check me-2"></i>{{ others|length > 0 ? 'Passt – nächste' : 'Passt' }}</button>
+            <button class="btn btn-lg" name="do" value="pdf" title="Nur diesen als PDF"><i class="fas fa-file-pdf"></i></button>
             <a class="btn btn-lg" href="#" data-wtl-share="" data-wtl-share-form="wtl-report-form" data-wtl-name="Baustellenbericht {{ data.date|date('Y-m-d') }}.pdf" title="Teilen"><i class="fas fa-share-alt"></i></a>
         </div>
         {% if not hasSignature %}<div class="form-hint mt-2"><a href="{{ path('wtl_report_setup') }}">Unterschrift einmal malen</a>, dann steht sie automatisch drin.</div>{% endif %}
@@ -37,7 +39,8 @@
 </form>
 {% if others|length > 0 %}
     <div class="small text-secondary mb-1">Am selben Tag außerdem:</div>
-    {% for pid, g in others %}<a class="btn btn-sm mb-1" href="{{ path('wtl_report_day', {date: data.date|date('Y-m-d'), project: pid}) }}">{{ g.project.name }}</a> {% endfor %}
+    {% for pid, g in others %}<a class="btn btn-sm mb-1" href="{{ path('wtl_report_day', {date: data.date|date('Y-m-d'), project: pid}) }}">{% if pid in checkedIds %}<i class="fas fa-check text-azure me-1"></i>{% endif %}{{ g.project.name }}</a> {% endfor %}
+    <a class="btn btn-primary w-100 mt-2" href="{{ path('wtl_report_day_pdf', {date: data.date|date('Y-m-d')}) }}" data-wtl-pdf data-wtl-name="Baustellenberichte {{ data.date|date('Y-m-d') }}.pdf"><i class="fas fa-file-pdf me-1"></i>Alle vom {{ data.date|date('d.m.') }} als ein PDF</a>
 {% endif %}
 <a class="btn w-100 mt-2" href="{{ path('wtl_report', {month: data.date|date('Y-m-01')}) }}"><i class="fas fa-list me-1"></i>Alle Berichte</a>
 {% endblock %}

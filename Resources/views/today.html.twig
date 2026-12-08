@@ -27,6 +27,13 @@
     .wtl-e .t { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .wtl-e .d { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
     .wtl-site-name { font-size: 1.45rem; font-weight: 800; line-height: 1.15; color: inherit !important; text-decoration: none !important; }
+    .wtl-job { padding: .7rem .75rem; border-radius: 12px; border: 1px solid var(--tblr-border-color); margin-bottom: .5rem; }
+    .wtl-job.active { border-color: #03a9f4; background: rgba(3,169,244,.08); }
+    .wtl-job.done { opacity: .55; }
+    .wtl-job-time { width: 64px; flex: 0 0 64px; line-height: 1.2; font-weight: 800; color: #03a9f4; font-size: .9rem; }
+    .wtl-job-edit summary { list-style: none; }
+    .wtl-job-edit[open] { flex-basis: 100%; }
+    .wtl-heft-ic { width: 44px; height: 44px; border-radius: 12px; background: #03a9f4; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
     .wtl-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .5rem; }
     .wtl-pick { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .65rem .75rem; border-radius: 12px; border: 1px solid var(--tblr-border-color); background: rgba(3,169,244,.06); color: inherit; }
     .wtl-pick .av { width: 38px; height: 38px; border-radius: 10px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
@@ -104,6 +111,15 @@
         {% endif %}
     </div>
 
+    {% if reportDue %}
+        {% set wdn = {Mon:'Montag',Tue:'Dienstag',Wed:'Mittwoch',Thu:'Donnerstag',Fri:'Freitag',Sat:'Samstag',Sun:'Sonntag'} %}
+        <a class="wtl-box d-flex align-items-center gap-3 text-reset" href="{{ path('wtl_report') }}" style="border-color:rgba(245,159,0,.5)">
+            <span class="wtl-heft-ic" style="background:#f59f00"><i class="fas fa-file-signature"></i></span>
+            <span class="flex-fill"><span class="d-block fw-bold">Berichte abgeben</span><span class="d-block small text-secondary">von {{ wdn[reportDue|date('D')] }}, {{ reportDue|date('d.m.') }}</span></span>
+            <i class="fas fa-chevron-right text-secondary"></i>
+        </a>
+    {% endif %}
+
     {# ---- Dran denken: Mitnehmen, Wartung, Prüfung ---- #}
     {% if pack is not null or dueMaint|length > 0 or dueTests|length > 0 %}
     <div class="wtl-box">
@@ -130,6 +146,61 @@
 </div>
 
 <div class="col-lg-7">
+    {# ---- Tagesplan aus dem Heft ---- #}
+    {% if plan|length > 0 %}
+        <div class="wtl-box">
+            <div class="d-flex align-items-center mb-2">
+                <div class="wtl-box-title mb-0 flex-fill"><i class="fas fa-book-open me-1"></i>Mein Plan heute <span class="text-secondary">· {{ plan|filter(j => j.done)|length }}/{{ plan|length }}</span></div>
+                {% if canAi %}<label class="small text-azure mb-0" style="cursor:pointer"><i class="fas fa-camera me-1"></i>neu<input type="file" accept="image/*" class="d-none wtl-heft-file"></label>{% endif %}
+            </div>
+            {% for j in plan %}
+                <div class="wtl-job{{ j.done ? ' done' }}{{ j.active ? ' active' }}">
+                    <div class="d-flex gap-2">
+                        <div class="wtl-job-time">{{ j.done ? '✓' : (j.time ?: '–') }}</div>
+                        <div class="flex-fill" style="min-width:0">
+                            <div class="fw-bold">{{ j.customer ?: j.task }}{% if j.active %} <span class="badge bg-azure-lt ms-1">jetzt</span>{% endif %}</div>
+                            {% if j.customer and j.task %}<div>{{ j.task }}</div>{% endif %}
+                            {% if j.note %}<div class="small text-warning">{{ j.note }}</div>{% endif %}
+                            {% if j.address %}<div class="small text-secondary">{{ j.address }}{{ j.city ? ', ' ~ j.city }}</div>{% endif %}
+                            {% if j.with %}<div class="small text-secondary">mit {{ j.with }}</div>{% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 mt-2 flex-wrap">
+                        {% if not j.active and not j.done %}<form method="post" action="{{ path('wtl_today_plan_job', {i: j.i}) }}" class="m-0"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="do" value="go"><button class="btn btn-sm btn-primary"><i class="fas fa-play me-1"></i>{{ j.pid ? 'Los' : 'Anlegen & los' }}</button></form>{% endif %}
+                        {% if j.nav and not j.done %}<a class="btn btn-sm" href="https://maps.apple.com/?daddr={{ j.nav|url_encode }}&dirflg=d"><i class="fas fa-route me-1"></i>Navi</a>{% endif %}
+                        {% if j.phone %}<a class="btn btn-sm" href="tel:{{ j.phone|replace({' ': '', '/': '', '-': ''}) }}"><i class="fas fa-phone"></i></a>{% endif %}
+                        {% if j.pid %}<a class="btn btn-sm btn-ghost-secondary" href="{{ path('wtl_site_project', {id: j.pid}) }}"><i class="fas fa-hard-hat"></i></a>{% endif %}
+                        <details class="wtl-job-edit ms-auto"><summary class="btn btn-sm btn-ghost-secondary"><i class="fas fa-pen"></i></summary>
+                            <form method="post" action="{{ path('wtl_today_plan_job', {i: j.i}) }}" class="mt-2 d-grid gap-1"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="do" value="edit">
+                                <input class="form-control form-control-sm" name="time" value="{{ j.time }}" placeholder="Uhrzeit">
+                                <input class="form-control form-control-sm" name="customer" value="{{ j.customer }}" placeholder="Kunde">
+                                <input class="form-control form-control-sm" name="address" value="{{ j.address }}" placeholder="Straße Nr.">
+                                <input class="form-control form-control-sm" name="city" value="{{ j.city }}" placeholder="Ort">
+                                <input class="form-control form-control-sm" name="phone" value="{{ j.phone }}" placeholder="Telefon" inputmode="tel">
+                                <input class="form-control form-control-sm" name="task" value="{{ j.task }}" placeholder="Was">
+                                <input class="form-control form-control-sm" name="note" value="{{ j.note }}" placeholder="Hinweis">
+                                <div class="d-flex gap-1"><button class="btn btn-sm btn-primary flex-fill">Speichern</button><button class="btn btn-sm btn-ghost-danger" name="do" value="del"><i class="fas fa-trash"></i></button></div>
+                            </form>
+                        </details>
+                    </div>
+                </div>
+            {% endfor %}
+            <form method="post" action="{{ path('wtl_today_plan_clear') }}" class="mt-2 text-end"><input type="hidden" name="_token" value="{{ token }}"><button class="btn btn-sm btn-ghost-secondary">Plan löschen</button></form>
+        </div>
+    {% elseif canAi %}
+        <label class="wtl-box d-flex align-items-center gap-3 mb-3" style="cursor:pointer">
+            <span class="wtl-heft-ic"><i class="fas fa-camera"></i></span>
+            <span class="flex-fill"><span class="d-block fw-bold">Heft fotografieren</span><span class="d-block small text-secondary wtl-heft-hint">KI trägt ein, wo du heute hin musst</span></span>
+            <i class="fas fa-chevron-right text-secondary"></i>
+            <input type="file" accept="image/*" class="d-none wtl-heft-file">
+        </label>
+    {% endif %}
+    {% if canAi %}
+        <details class="small text-secondary mb-3 wtl-heft-set"><summary>Heft-Einstellungen</summary>
+            <div class="d-flex gap-2 mt-2"><input class="form-control form-control-sm" id="wtl-heft-name" value="{{ heftName }}" placeholder="Mein Name im Heft"><input class="form-control form-control-sm" id="wtl-heft-ort" value="{{ heftOrt }}" placeholder="Standard-Ort fürs Navi"></div>
+        </details>
+    {% endif %}
+
     {# ---- Baustelle ---- #}
     {% if project %}
         <div class="wtl-box">
@@ -141,7 +212,7 @@
             {% if project.customer and project.customer.name != project.name %}<div class="text-secondary">{{ project.customer.name }}</div>{% endif %}
             {% if access %}<div class="mt-2 px-2 py-1 rounded" style="background:rgba(245,159,0,.15)"><i class="fas fa-key me-1 text-warning"></i>{{ access }}</div>{% endif %}
             <div class="wtl-tiles mt-3">
-                {% if not onSiteToday and mapsQuery %}<a class="wtl-t" href="https://www.google.com/maps/dir/?api=1&destination={{ mapsQuery|url_encode }}" target="_blank" rel="noopener"><span class="i"><i class="fas fa-route"></i></span>Navi</a>{% endif %}
+                {% if not onSiteToday and mapsQuery %}<a class="wtl-t" href="https://maps.apple.com/?daddr={{ mapsQuery|url_encode }}&dirflg=d" target="_blank" rel="noopener"><span class="i"><i class="fas fa-route"></i></span>Navi</a>{% endif %}
                 {% if showPhotos %}<a class="wtl-t" href="{{ path('wtl_site_photos', {id: project.id}) }}"><span class="i"><i class="fas fa-camera"></i></span>Foto</a>{% endif %}
                 <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'aufmass'}) }}"><span class="i"><i class="fas fa-ruler-combined"></i></span>Aufmaß</a>
                 <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'material'}) }}"><span class="i"><i class="fas fa-boxes"></i></span>Material</a>
@@ -167,7 +238,7 @@
                 </div>
             </details>
         {% endif %}
-    {% else %}
+    {% elseif plan|length == 0 %}
         <div class="wtl-box">{{ _self.picker(candidates, allSites, token, 'Wo geht\'s heute hin?') }}</div>
     {% endif %}
 
@@ -207,6 +278,27 @@
                 return '<form method="post" action="' + url + '" class="m-0"><input type="hidden" name="_token" value="' + tok + '"><input type="hidden" name="project" value="' + p.id + '"><button class="wtl-pick"><span class="av" data-n="' + esc(p.cust || p.name) + '"></span><span class="text-start" style="min-width:0"><span class="d-block fw-bold text-truncate">' + esc(p.name) + '</span><span class="d-block small text-secondary text-truncate">' + esc(p.cust !== p.name ? p.cust : '') + '</span></span></button></form>';
             }).join('') || '<div class="small text-secondary mt-2">Nichts gefunden.</div>';
             paint(out);
+        });
+    });
+    document.querySelectorAll('.wtl-heft-file').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+            var file = inp.files[0]; if (!file) { return; }
+            var lbl = inp.closest('label'), hint = lbl.querySelector('.wtl-heft-hint') || lbl;
+            var old = hint.innerHTML; hint.textContent = 'KI liest dein Heft … (ca. 20 s)';
+            var img = new Image(), u = URL.createObjectURL(file);
+            img.onload = function () {
+                var s = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+                c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(u);
+                var fd = new FormData(); fd.append('_token', tok); fd.append('image', c.toDataURL('image/jpeg', 0.85));
+                fd.append('name', (document.getElementById('wtl-heft-name') || {}).value || ''); fd.append('ort', (document.getElementById('wtl-heft-ort') || {}).value || '');
+                fetch({{ path('wtl_today_plan_ai')|json_encode|raw }}, {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+                    if (j.error) { alert(j.error); hint.innerHTML = old; return; }
+                    if (!j.count) { alert('Keine Einträge für deinen Namen gefunden – Name in den Heft-Einstellungen prüfen.'); hint.innerHTML = old; return; }
+                    location.reload();
+                }).catch(function () { alert('KI-Import fehlgeschlagen'); hint.innerHTML = old; }).finally(function () { inp.value = ''; });
+            };
+            img.src = u;
         });
     });
     document.querySelectorAll('.wtl-change').forEach(function (d) { d.addEventListener('toggle', function () { var b = d.closest('.wtl-box').querySelector('.wtl-change-body'); b.classList.toggle('d-none', !d.open); d.querySelector('summary').textContent = d.open ? 'schließen' : 'ändern'; }); });

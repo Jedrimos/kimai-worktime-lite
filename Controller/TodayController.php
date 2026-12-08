@@ -42,6 +42,10 @@ final class TodayController extends AbstractController
         private readonly SystemConfiguration $systemConfiguration,
         private readonly Trash $trash,
         private readonly \KimaiPlugin\WorkTimeLiteBundle\Service\BusinessRepository $kv,
+        private readonly \KimaiPlugin\WorkTimeLiteBundle\Service\DayPlanRepository $dayPlan,
+        private readonly \KimaiPlugin\WorkTimeLiteBundle\Service\AiImport $ai,
+        private readonly \App\Customer\CustomerService $customerService,
+        private readonly \App\Project\ProjectService $projectService,
     )
     {
     }
@@ -123,6 +127,41 @@ final class TodayController extends AbstractController
             }
         }
 
+        // Baustellenberichte vom letzten Arbeitstag abgeben?
+        $reportDue = null;
+        if ($this->settings->bool('site_report', true)) {
+            foreach ($this->timesheetRepository->createQueryBuilder('t')->where('t.user = :u')->andWhere('t.date >= :f')->andWhere('t.date < :to')->andWhere('t.end IS NOT NULL')
+                ->setParameter('u', $user->getId())->setParameter('f', $today->modify('-14 days')->format('Y-m-d'))->setParameter('to', $today->format('Y-m-d'))
+                ->orderBy('t.date', 'DESC')->setMaxResults(60)->getQuery()->getResult() as $t) {
+                if ($t->getProject() !== null && !\in_array($t->getProject()->getId(), $absence, true)) {
+                    $ld = \DateTimeImmutable::createFromInterface($t->getBegin())->setTimezone($today->getTimezone())->setTime(0, 0);
+                    if ((string) $this->kv->get($user->getId(), 'report_sent', '') < $ld->format('Y-m-d')) {
+                        $reportDue = $ld;
+                    }
+                    break;
+                }
+            }
+        }
+
+        // Tagesplan (Foto vom Heft)
+        $plan = $this->dayPlan->get($user->getId(), $today->format('Y-m-d'));
+        $doneIds = [];
+        foreach ($todays as $t) {
+            if ($t->getProject() !== null) {
+                $doneIds[$t->getProject()->getId()] = true;
+            }
+        }
+        $planJob = null;
+        foreach ($plan as $i => $job) {
+            $plan[$i]['i'] = $i;
+            $plan[$i]['done'] = !empty($job['pid']) && isset($doneIds[(int) $job['pid']]);
+            $plan[$i]['active'] = !empty($job['pid']) && $project !== null && (int) $job['pid'] === $project->getId();
+            $plan[$i]['nav'] = self::navQuery($job, (string) $this->kv->get($user->getId(), 'heft_ort', ''));
+            if ($plan[$i]['active']) {
+                $planJob = $plan[$i];
+            }
+        }
+
         $todos = [];
         $allOpenTodos = 0;
         if ($this->settings->bool('site_todos', true)) {
@@ -140,6 +179,10 @@ final class TodayController extends AbstractController
             $mapsQuery = preg_match('/\d/', (string) $project->getName())
                 ? preg_replace('/\s*\(.*\)\s*$/', '', (string) $project->getName()) . ($customer?->getCity() ? ', ' . $customer->getCity() : '')
                 : trim(implode(', ', array_filter([$customer?->getAddressLine1(), trim(($customer?->getPostCode() ?? '') . ' ' . ($customer?->getCity() ?? ''))])));
+        }
+
+        if ($planJob !== null && $planJob['nav'] !== '') {
+            $mapsQuery = $planJob['nav'];
         }
 
         // Überstunden-Ampel
@@ -203,13 +246,178 @@ final class TodayController extends AbstractController
             'allSites' => $allSites,
             'siteTs' => $siteTs,
             'mapsQuery' => $mapsQuery !== '' ? $mapsQuery : null,
-            'phone' => $customer?->getMobile() ?: $customer?->getPhone(),
+            'phone' => ($planJob['phone'] ?? '') ?: ($customer?->getMobile() ?: $customer?->getPhone()),
+            'plan' => $plan,
+            'reportDue' => $reportDue,
+            'planJob' => $planJob,
+            'canAi' => $this->ai->enabled(),
+            'heftName' => (string) $this->kv->get($user->getId(), 'heft_name', explode(' ', trim((string) ($user->getAlias() ?: $user->getUserIdentifier())))[0]),
+            'heftOrt' => (string) $this->kv->get($user->getId(), 'heft_ort', ''),
             'todos' => $todos,
             'allOpenTodos' => $allOpenTodos,
             'openMaterial' => $openMaterial,
             'showTodos' => $this->settings->bool('site_todos', true),
             'showPhotos' => $this->settings->bool('site_photos', true),
         ]);
+    }
+
+    /**
+     * @param array<string, mixed> $job
+     */
+    private static function navQuery(array $job, string $ort): string
+    {
+        $addr = trim((string) ($job['address'] ?? ''));
+        if ($addr === '') {
+            return '';
+        }
+        $city = trim((string) ($job['city'] ?? '')) ?: $ort;
+
+        return $addr . ($city !== '' ? ', ' . $city : '');
+    }
+
+    private function todayKey(): string
+    {
+        return (new \DateTimeImmutable('today', new \DateTimeZone($this->getUser()->getTimezone())))->format('Y-m-d');
+    }
+
+    /**
+     * Passende vorhandene Baustelle zum Heft-Eintrag suchen.
+     *
+     * @param array<string, mixed> $job
+     */
+    private function matchProject(array $job): ?int
+    {
+        $norm = static fn (string $x) => mb_strtolower(trim(preg_replace('/[^\pL\pN ]+/u', ' ', $x) ?? ''));
+        $words = array_filter(explode(' ', $norm((string) ($job['customer'] ?? ''))), fn ($w) => mb_strlen($w) >= 3);
+        $street = $norm(preg_replace('/\s*\d.*$/', '', (string) ($job['address'] ?? '')) ?? '');
+        $q = new \App\Repository\Query\ProjectQuery();
+        $q->setCurrentUser($this->getUser());
+        $q->setPageSize(1000);
+        $best = null;
+        $bestScore = 0;
+        foreach ($this->projectRepository->getProjectsForQuery($q) as $p) {
+            $hay = ' ' . $norm($p->getName() . ' ' . $p->getCustomer()?->getName() . ' ' . $p->getCustomer()?->getAddressLine1()) . ' ';
+            $score = 0;
+            foreach ($words as $w) {
+                if (str_contains($hay, ' ' . $w . ' ')) {
+                    $score += 2;
+                } elseif (str_contains($hay, $w)) {
+                    $score += 1;
+                }
+            }
+            if ($street !== '' && mb_strlen($street) >= 5 && str_contains($hay, $street)) {
+                $score += 2;
+            }
+            if ($score > $bestScore || ($score === $bestScore && $score > 0 && $p->isVisible() && $best !== null && !$best->isVisible())) {
+                $best = $p;
+                $bestScore = $score;
+            }
+        }
+
+        return $bestScore >= 2 ? $best?->getId() : null;
+    }
+
+    #[Route(path: '/plan/ai', name: 'wtl_today_plan_ai', methods: ['POST'])]
+    public function planAi(Request $request): Response
+    {
+        $user = $this->getUser();
+        if (!$this->ai->enabled() || !$this->isCsrfTokenValid('wtl_today', (string) $request->request->get('_token'))) {
+            return $this->json(['error' => 'KI-Import ist nicht eingerichtet'], 400);
+        }
+        $name = mb_substr(trim((string) $request->request->get('name')), 0, 40);
+        $ort = mb_substr(trim((string) $request->request->get('ort')), 0, 60);
+        if ($name !== '') {
+            $this->kv->set($user->getId(), 'heft_name', $name);
+        }
+        $this->kv->set($user->getId(), 'heft_ort', $ort);
+        $data = (string) $request->request->get('image');
+        if (!preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $data, $m) || \strlen($m[1]) > 7_000_000) {
+            return $this->json(['error' => 'Bild fehlt oder ist zu groß'], 400);
+        }
+        try {
+            $jobs = $this->ai->dayPlan($m[1], $name !== '' ? $name : 'Domi');
+        } catch (\Throwable $e) {
+            return $this->json(['error' => mb_substr($e->getMessage(), 0, 300)], 502);
+        }
+        foreach ($jobs as $i => $job) {
+            $jobs[$i]['pid'] = $this->matchProject($job);
+        }
+        $this->dayPlan->save($user->getId(), $this->todayKey(), $jobs);
+
+        return $this->json(['count' => \count($jobs)]);
+    }
+
+    #[Route(path: '/plan/{i}', name: 'wtl_today_plan_job', requirements: ['i' => '\d+'], methods: ['POST'])]
+    public function planJob(Request $request, int $i): Response
+    {
+        $user = $this->getUser();
+        if (!$this->isCsrfTokenValid('wtl_today', (string) $request->request->get('_token'))) {
+            return $this->redirectToRoute('wtl_today');
+        }
+        $day = $this->todayKey();
+        $plan = $this->dayPlan->get($user->getId(), $day);
+        if (!isset($plan[$i])) {
+            return $this->redirectToRoute('wtl_today');
+        }
+        $job = $plan[$i];
+        switch ((string) $request->request->get('do')) {
+            case 'del':
+                unset($plan[$i]);
+                break;
+            case 'edit':
+                foreach (['time' => 30, 'customer' => 100, 'address' => 120, 'city' => 60, 'phone' => 30, 'task' => 300, 'note' => 300] as $k => $len) {
+                    $plan[$i][$k] = mb_substr(trim((string) $request->request->get($k)), 0, $len);
+                }
+                if (empty($job['pid'])) {
+                    $plan[$i]['pid'] = $this->matchProject($plan[$i]);
+                }
+                break;
+            case 'go':
+                $pid = (int) ($job['pid'] ?? 0);
+                if ($pid === 0 || $this->projectRepository->find($pid) === null) {
+                    $name = trim((string) ($job['customer'] ?? '')) ?: trim((string) ($job['task'] ?? 'Baustelle'));
+                    try {
+                        $customer = $this->customerService->findCustomerByName($name);
+                        if ($customer === null) {
+                            $customer = $this->customerService->createNewCustomer($name);
+                            $customer->setAddressLine1(($job['address'] ?? '') ?: null);
+                            $customer->setCity(($job['city'] ?? '') ?: ((string) $this->kv->get($user->getId(), 'heft_ort', '') ?: null));
+                            if (($job['phone'] ?? '') !== '') {
+                                $customer->setMobile((string) $job['phone']);
+                            }
+                            $this->customerService->saveCustomer($customer);
+                        }
+                        $project = $this->projectService->findProjectByName($name, $customer);
+                        if ($project === null) {
+                            $project = $this->projectService->createNewProject($customer);
+                            $project->setName($name);
+                            $this->projectService->saveProject($project);
+                        }
+                        $pid = (int) $project->getId();
+                        $this->addFlash('success', 'Baustelle „' . $name . '“ angelegt.');
+                    } catch (\Throwable $e) {
+                        $this->addFlash('error', 'Anlegen fehlgeschlagen: ' . $e->getMessage());
+
+                        return $this->redirectToRoute('wtl_today');
+                    }
+                    $plan[$i]['pid'] = $pid;
+                }
+                $this->kv->set($user->getId(), 'today_site', $day . '|' . $pid);
+                break;
+        }
+        $this->dayPlan->save($user->getId(), $day, array_values($plan));
+
+        return $this->redirectToRoute('wtl_today');
+    }
+
+    #[Route(path: '/plan/clear', name: 'wtl_today_plan_clear', methods: ['POST'])]
+    public function planClear(Request $request): Response
+    {
+        if ($this->isCsrfTokenValid('wtl_today', (string) $request->request->get('_token'))) {
+            $this->dayPlan->save($this->getUser()->getId(), $this->todayKey(), []);
+        }
+
+        return $this->redirectToRoute('wtl_today');
     }
 
     #[Route(path: '/site', name: 'wtl_today_site', methods: ['POST'])]

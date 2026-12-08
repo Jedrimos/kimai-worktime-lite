@@ -52,6 +52,33 @@ final class AiImport
     }
 
     /**
+     * Tagesplan aus dem Foto vom Auftragsheft/Terminbuch: nur die Zeilen für $name.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function dayPlan(string $jpegBase64, string $name): array
+    {
+        $prompt = "Das Foto zeigt eine Seite aus dem Auftrags-/Terminheft eines Elektrobetriebs (handschriftlich). Jede Zeile/jeder Block: links der Monteur (Name oder Kürzel, manchmal mehrere wie \"Imad + Holmi\"), dann Uhrzeit, dann Kunde/Baustelle, Adresse, Telefon und was zu tun ist. Ein Eintrag kann über mehrere Zeilen gehen; Zusätze am Rand gehören zum Eintrag daneben.\n"
+            . "Lies NUR die Einträge, bei denen in der Monteur-Spalte \"$name\" steht (auch zusammen mit anderen).\n"
+            . "Antworte NUR mit einem JSON-Array in sinnvoller Reihenfolge für den Tag (nach Uhrzeit; \"nach X\" kommt direkt nach dem Eintrag X), Format:\n"
+            . '[{"time": "7:15", "customer": "Joho", "address": "Alter Seeligenweg 17", "city": null, "phone": "0172-5925366", "task": "Treppenlichtautomat tauschen", "note": "Eltako bestellt", "with": null}]' . "\n"
+            . "Regeln: time so wie geschrieben (\"7:15\", \"ab ca. 10:00\", \"nach Joho\", Dauer wie \"~1,5 h\" in note); customer = Kunde/Firma/Baustelle (Nachname wie geschrieben); address nur Straße + Hausnummer wenn dasteht, sonst null; city nur wenn ein Ort dasteht; phone nur Ziffern/Bindestriche; task = was zu tun ist; note = Hinweise (z. B. \"alten aufheben\", \"in den Keller\"); with = andere Monteure im selben Eintrag oder null. Nichts erfinden, Unlesbares weglassen.";
+        $out = [];
+        foreach ($this->json($this->ask($jpegBase64, $prompt)) as $r) {
+            if (!\is_array($r)) {
+                continue;
+            }
+            $f = static fn (string $k, int $len) => isset($r[$k]) && \is_scalar($r[$k]) && trim((string) $r[$k]) !== '' ? mb_substr(trim((string) $r[$k]), 0, $len) : '';
+            $job = ['time' => $f('time', 30), 'customer' => $f('customer', 100), 'address' => $f('address', 120), 'city' => $f('city', 60), 'phone' => preg_replace('/[^0-9+\/ -]/', '', $f('phone', 30)), 'task' => $f('task', 300), 'note' => $f('note', 300), 'with' => $f('with', 80)];
+            if ($job['customer'] !== '' || $job['task'] !== '') {
+                $out[] = $job;
+            }
+        }
+
+        return \array_slice($out, 0, 20);
+    }
+
+    /**
      * @return array<int, mixed>
      */
     private function json(string $text): array
