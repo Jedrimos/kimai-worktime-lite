@@ -72,7 +72,7 @@
     <div class="card mb-2"><div class="card-body py-2 d-flex align-items-center gap-2 flex-wrap">
         <span class="fw-bold">Einspeisung</span>
         <div class="btn-group" id="vp-supply"><button type="button" class="btn btn-sm" data-sup="3">3~ dreiphasig</button><button type="button" class="btn btn-sm" data-sup="1">1~ einphasig</button></div>
-        <span class="small text-secondary">1~: alles auf L1, FI 2-polig, z. B. 12er-Schiene mit FI separat</span>
+        <span class="small text-secondary">1~: alles auf L1 – FI darf trotzdem 4-polig bleiben (für spätere 3~-Umstellung)</span>
         <label class="form-check form-switch mb-0 ms-lg-auto"><input type="checkbox" class="form-check-input" data-opt="rk"><span class="form-check-label fw-bold">Reihenklemmen</span></label>
     </div></div>
     <div class="alert alert-info py-2" id="vp-fi-info"></div>
@@ -124,7 +124,7 @@
 
     function uid() { return Math.random().toString(36).slice(2, 10); }
     function one() { return d.opts.supply === '1'; }
-    function mkFI() { return one() ? {id: uid(), bem: 40, typ: 'A', ma: 30, pole: 2, slots: 12} : {id: uid(), bem: 40, typ: 'A', ma: 30, pole: 4}; }
+    function mkFI() { return {id: uid(), bem: 40, typ: 'A', ma: 30, pole: 4}; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
     function kab(id) { return d.kabel.find(function (k) { return k.id === id; }); }
     function cableStr(k) { var c = k.adern + 'x' + String(k.qs).replace('.', ','); return H.shortCable && k.typ === 'NYM-J' ? c : k.typ + ' ' + c; }
@@ -180,7 +180,6 @@
         });
         groups.forEach(function (g, gi) {
             var n = g.items.filter(function (x) { return !x.s.reserve; }).length;
-            if (g.fi.pole === 4 && one()) { warn.push('Q' + (gi + 1) + ': 4-poliger FI bei 1-phasiger Einspeisung – meist 2-polig.'); }
             if ((g.fi.pole === 4 && n > 6) || (g.fi.pole === 2 && n > 2)) { info.push('Q' + (gi + 1) + ': ' + n + ' Stromkreise – DIN 18015-2 empfiehlt max. ' + (g.fi.pole === 4 ? 6 : 2) + ' je ' + g.fi.pole + '-poligem FI (Empfehlung, kein Muss).'); }
             g.items.forEach(function (x) {
                 x.s.kabel.map(kab).filter(Boolean).forEach(function (k) {
@@ -318,7 +317,8 @@
     document.getElementById('vp-add-fi').addEventListener('click', function () { d.fi.push(mkFI()); changed(); });
     document.querySelectorAll('#vp-supply [data-sup]').forEach(function (b) { b.addEventListener('click', function () {
         d.opts.supply = b.dataset.sup;
-        if (one()) { d.fi.forEach(function (f) { if (f.pole === 4) { f.pole = 2; } if (!f.slots) { f.slots = 12; } }); d.sich.forEach(function (s) { s.phase = 'Auto'; }); }
+        // FI-Polzahl bleibt wie sie ist (z. B. 4-polig, weil später auf 3~ umgestellt wird)
+        if (one()) { d.sich.forEach(function (s) { s.phase = 'Auto'; }); }
         changed();
     }); });
     document.getElementById('vp-fi-auto').addEventListener('click', function () {
