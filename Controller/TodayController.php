@@ -41,6 +41,7 @@ final class TodayController extends AbstractController
         private readonly AccountSummary $accountSummary,
         private readonly SystemConfiguration $systemConfiguration,
         private readonly Trash $trash,
+        private readonly \KimaiPlugin\WorkTimeLiteBundle\Service\BusinessRepository $kv,
     )
     {
     }
@@ -88,7 +89,39 @@ final class TodayController extends AbstractController
             }
         }
         $siteTs = $current ?? $lastTs;
-        $project = $siteTs?->getProject();
+        // heute ausgewählte Baustelle (ohne Zeiteintrag) hat Vorrang
+        $chosen = null;
+        $pick = (string) $this->kv->get($user->getId(), 'today_site', '');
+        if (str_starts_with($pick, $today->format('Y-m-d') . '|')) {
+            $cp = $this->projectRepository->find((int) substr($pick, 11));
+            if ($cp !== null) {
+                $chosen = $cp;
+            }
+        }
+        $project = $chosen ?? $current?->getProject();
+        $onSiteToday = false;
+        foreach ($todays as $t) {
+            if ($project !== null && $t->getProject()?->getId() === $project->getId()) {
+                $onSiteToday = true;
+            }
+        }
+        // Vorschläge zum Auswählen: zuletzt besuchte + laufende Baustellen
+        $candidates = [];
+        foreach ($this->timesheetRepository->createQueryBuilder('t')->where('t.user = :user')->setParameter('user', $user->getId())->orderBy('t.begin', 'DESC')->setMaxResults(80)->getQuery()->getResult() as $t) {
+            $tp = $t->getProject();
+            if ($tp !== null && !\in_array($tp->getId(), $absence, true) && !isset($candidates[$tp->getId()]) && \count($candidates) < 5) {
+                $candidates[$tp->getId()] = ['id' => $tp->getId(), 'name' => (string) $tp->getName(), 'cust' => (string) $tp->getCustomer()?->getName(), 'last' => $t->getBegin()->format('d.m.')];
+            }
+        }
+        $allSites = [];
+        $pq = new \App\Repository\Query\ProjectQuery();
+        $pq->setCurrentUser($user);
+        $pq->setPageSize(1000);
+        foreach ($this->projectRepository->getProjectsForQuery($pq) as $ap) {
+            if (!\in_array($ap->getId(), $absence, true)) {
+                $allSites[] = ['id' => $ap->getId(), 'name' => (string) $ap->getName(), 'cust' => (string) $ap->getCustomer()?->getName()];
+            }
+        }
 
         $todos = [];
         $allOpenTodos = 0;
@@ -163,7 +196,11 @@ final class TodayController extends AbstractController
             'worked' => $worked,
             'soll' => $this->userSettings->getExpectedForDay($user, $today),
             'project' => $project,
-            'isCurrent' => $current !== null,
+            'isCurrent' => $current !== null || $chosen !== null,
+            'chosen' => $chosen,
+            'onSiteToday' => $onSiteToday,
+            'candidates' => array_values($candidates),
+            'allSites' => $allSites,
             'siteTs' => $siteTs,
             'mapsQuery' => $mapsQuery !== '' ? $mapsQuery : null,
             'phone' => $customer?->getMobile() ?: $customer?->getPhone(),
@@ -173,6 +210,19 @@ final class TodayController extends AbstractController
             'showTodos' => $this->settings->bool('site_todos', true),
             'showPhotos' => $this->settings->bool('site_photos', true),
         ]);
+    }
+
+    #[Route(path: '/site', name: 'wtl_today_site', methods: ['POST'])]
+    public function chooseSite(Request $request): Response
+    {
+        $user = $this->getUser();
+        if ($this->isCsrfTokenValid('wtl_today', (string) $request->request->get('_token'))) {
+            $pid = $request->request->getInt('project');
+            $today = (new \DateTimeImmutable('today', new \DateTimeZone($user->getTimezone())))->format('Y-m-d');
+            $this->kv->set($user->getId(), 'today_site', $pid > 0 ? $today . '|' . $pid : '');
+        }
+
+        return $this->redirectToRoute('wtl_today');
     }
 
     #[Route(path: '/start/{id}', name: 'wtl_today_start', requirements: ['id' => '\d+'], methods: ['POST'])]

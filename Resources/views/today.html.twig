@@ -1,6 +1,19 @@
 {% extends '@WorkTimeLite/_base.html.twig' %}
 {% set wtl_width = 'wide' %}
 {% block page_title %}Heute{% endblock %}
+{% macro picker(candidates, allSites, token, title) %}
+    <div class="wtl-box-title">{{ title }}</div>
+    <div class="wtl-picks">
+        {% for c in candidates %}
+            <form method="post" action="{{ path('wtl_today_site') }}" class="m-0"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="project" value="{{ c.id }}">
+                <button class="wtl-pick"><span class="av" data-n="{{ c.cust ?: c.name }}"></span><span class="text-start" style="min-width:0"><span class="d-block fw-bold text-truncate">{{ c.name }}</span><span class="d-block small text-secondary text-truncate">{{ c.cust != c.name ? c.cust }}{% if c.last %} · zuletzt {{ c.last }}{% endif %}</span></span></button>
+            </form>
+        {% endfor %}
+    </div>
+    <input type="search" class="form-control mt-2 wtl-pick-search" placeholder="Andere Baustelle suchen …" autocomplete="off">
+    <div class="wtl-pick-results"></div>
+    <script type="application/json" class="wtl-pick-all">{{ allSites|json_encode|raw }}</script>
+{% endmacro %}
 {% block wtl %}
 {% set token = csrf_token('wtl_today') %}
 {% set stoken = csrf_token('wtl_site') %}
@@ -14,6 +27,10 @@
     .wtl-e .t { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .wtl-e .d { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
     .wtl-site-name { font-size: 1.45rem; font-weight: 800; line-height: 1.15; color: inherit !important; text-decoration: none !important; }
+    .wtl-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .5rem; }
+    .wtl-pick { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .65rem .75rem; border-radius: 12px; border: 1px solid var(--tblr-border-color); background: rgba(3,169,244,.06); color: inherit; }
+    .wtl-pick .av { width: 38px; height: 38px; border-radius: 10px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
+    .wtl-pick-results .wtl-pick { margin-top: .4rem; }
     .wtl-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; }
 </style>
 {% set ac = {green: '#2fb344', yellow: '#f59f00', red: '#d63939'} %}
@@ -116,18 +133,25 @@
     {# ---- Baustelle ---- #}
     {% if project %}
         <div class="wtl-box">
-            <div class="wtl-box-title">{{ isCurrent ? 'Baustelle heute' : 'Zuletzt auf' }}</div>
-            <a class="wtl-site-name d-flex align-items-center gap-2" href="{{ path('wtl_site_project', {id: project.id}) }}"><span class="text-truncate">{{ project.name }}</span><i class="fas fa-chevron-right small text-secondary"></i></a>
+            <div class="d-flex align-items-center">
+                <div class="wtl-box-title mb-0 flex-fill">{{ onSiteToday ? 'Baustelle heute' : 'Heute geht\'s hierhin' }}</div>
+                <details class="wtl-change"><summary class="small text-azure" style="cursor:pointer;list-style:none">ändern</summary></details>
+            </div>
+            <a class="wtl-site-name d-flex align-items-center gap-2 mt-1" href="{{ path('wtl_site_project', {id: project.id}) }}"><span class="text-truncate">{{ project.name }}</span><i class="fas fa-chevron-right small text-secondary"></i></a>
             {% if project.customer and project.customer.name != project.name %}<div class="text-secondary">{{ project.customer.name }}</div>{% endif %}
             {% if access %}<div class="mt-2 px-2 py-1 rounded" style="background:rgba(245,159,0,.15)"><i class="fas fa-key me-1 text-warning"></i>{{ access }}</div>{% endif %}
             <div class="wtl-tiles mt-3">
+                {% if not onSiteToday and mapsQuery %}<a class="wtl-t" href="https://www.google.com/maps/dir/?api=1&destination={{ mapsQuery|url_encode }}" target="_blank" rel="noopener"><span class="i"><i class="fas fa-route"></i></span>Navi</a>{% endif %}
                 {% if showPhotos %}<a class="wtl-t" href="{{ path('wtl_site_photos', {id: project.id}) }}"><span class="i"><i class="fas fa-camera"></i></span>Foto</a>{% endif %}
                 <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'aufmass'}) }}"><span class="i"><i class="fas fa-ruler-combined"></i></span>Aufmaß</a>
                 <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'material'}) }}"><span class="i"><i class="fas fa-boxes"></i></span>Material</a>
                 <a class="wtl-t" href="{{ path('wtl_site_sheet_new', {id: project.id, kind: 'notiz'}) }}"><span class="i"><i class="fas fa-sticky-note"></i></span>Notiz</a>
                 <a class="wtl-t" href="{{ path('wtl_site_doku', {id: project.id}) }}"><span class="i soft"><i class="fas fa-bolt"></i></span>Verteiler</a>
-                {% if mapsQuery %}<a class="wtl-t" href="https://www.google.com/maps/dir/?api=1&destination={{ mapsQuery|url_encode }}" target="_blank" rel="noopener"><span class="i soft"><i class="fas fa-route"></i></span>Navi</a>{% endif %}
                 {% if phone %}<a class="wtl-t" href="tel:{{ phone|replace({' ': '', '/': '', '-': ''}) }}"><span class="i soft"><i class="fas fa-phone"></i></span>Anrufen</a>{% endif %}
+            </div>
+            <div class="wtl-change-body d-none mt-3 pt-3 border-top">
+                {{ _self.picker(candidates|filter(c => c.id != project.id), allSites, token, 'Andere Baustelle für heute') }}
+                {% if chosen %}<form method="post" action="{{ path('wtl_today_site') }}" class="mt-2"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="project" value="0"><button class="btn btn-sm btn-ghost-secondary w-100">Auswahl zurücksetzen</button></form>{% endif %}
             </div>
         </div>
         {% if showTodos %}
@@ -144,7 +168,7 @@
             </details>
         {% endif %}
     {% else %}
-        <div class="wtl-box text-center text-secondary py-4">Noch keine Baustelle.<br><a class="btn mt-2" href="{{ path('wtl_site') }}"><i class="fas fa-hard-hat me-1"></i>Baustelle wählen</a></div>
+        <div class="wtl-box">{{ _self.picker(candidates, allSites, token, 'Wo geht\'s heute hin?') }}</div>
     {% endif %}
 
     {# ---- Überblick ---- #}
@@ -167,4 +191,46 @@
     {% endif %}
 </div>
 </div>
+<script>
+(function () {
+    function ini(n) { var w = String(n || '?').replace(/[^A-Za-zÄÖÜäöü0-9 ]/g, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
+    function hue(n) { var h = 0; n = String(n || ''); for (var i = 0; i < n.length; i++) { h = (h * 31 + n.charCodeAt(i)) % 360; } return 'hsl(' + (190 + h % 40) + ',70%,' + (38 + h % 12) + '%)'; }
+    function esc(x) { return String(x || '').replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+    function paint(root) { root.querySelectorAll('.av[data-n]').forEach(function (a) { a.textContent = ini(a.dataset.n); a.style.background = hue(a.dataset.n); }); }
+    paint(document);
+    var tok = {{ token|json_encode|raw }}, url = {{ path('wtl_today_site')|json_encode|raw }};
+    document.querySelectorAll('.wtl-pick-search').forEach(function (inp) {
+        var box = inp.parentNode, out = box.querySelector('.wtl-pick-results'), all = JSON.parse(box.querySelector('.wtl-pick-all').textContent || '[]');
+        inp.addEventListener('input', function () {
+            var q = inp.value.trim().toLowerCase();
+            out.innerHTML = !q ? '' : all.filter(function (p) { return (p.name + ' ' + p.cust).toLowerCase().indexOf(q) >= 0; }).slice(0, 8).map(function (p) {
+                return '<form method="post" action="' + url + '" class="m-0"><input type="hidden" name="_token" value="' + tok + '"><input type="hidden" name="project" value="' + p.id + '"><button class="wtl-pick"><span class="av" data-n="' + esc(p.cust || p.name) + '"></span><span class="text-start" style="min-width:0"><span class="d-block fw-bold text-truncate">' + esc(p.name) + '</span><span class="d-block small text-secondary text-truncate">' + esc(p.cust !== p.name ? p.cust : '') + '</span></span></button></form>';
+            }).join('') || '<div class="small text-secondary mt-2">Nichts gefunden.</div>';
+            paint(out);
+        });
+    });
+    document.querySelectorAll('.wtl-change').forEach(function (d) { d.addEventListener('toggle', function () { var b = d.closest('.wtl-box').querySelector('.wtl-change-body'); b.classList.toggle('d-none', !d.open); d.querySelector('summary').textContent = d.open ? 'schließen' : 'ändern'; }); });
+})();
+</script>
+<script>
+(function () {
+    function ini(n) { var w = String(n || '?').replace(/[^A-Za-zÄÖÜäöü0-9 ]/g, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase(); }
+    function hue(n) { var h = 0; n = String(n || ''); for (var i = 0; i < n.length; i++) { h = (h * 31 + n.charCodeAt(i)) % 360; } return 'hsl(' + (190 + h % 40) + ',70%,' + (38 + h % 12) + '%)'; }
+    function esc(x) { return String(x || '').replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+    function paint(root) { root.querySelectorAll('.av[data-n]').forEach(function (a) { a.textContent = ini(a.dataset.n); a.style.background = hue(a.dataset.n); }); }
+    paint(document);
+    var tok = {{ token|json_encode|raw }}, url = {{ path('wtl_today_site')|json_encode|raw }};
+    document.querySelectorAll('.wtl-pick-search').forEach(function (inp) {
+        var box = inp.parentNode, out = box.querySelector('.wtl-pick-results'), all = JSON.parse(box.querySelector('.wtl-pick-all').textContent || '[]');
+        inp.addEventListener('input', function () {
+            var q = inp.value.trim().toLowerCase();
+            out.innerHTML = !q ? '' : all.filter(function (p) { return (p.name + ' ' + p.cust).toLowerCase().indexOf(q) >= 0; }).slice(0, 8).map(function (p) {
+                return '<form method="post" action="' + url + '" class="m-0"><input type="hidden" name="_token" value="' + tok + '"><input type="hidden" name="project" value="' + p.id + '"><button class="wtl-pick"><span class="av" data-n="' + esc(p.cust || p.name) + '"></span><span class="text-start" style="min-width:0"><span class="d-block fw-bold text-truncate">' + esc(p.name) + '</span><span class="d-block small text-secondary text-truncate">' + esc(p.cust !== p.name ? p.cust : '') + '</span></span></button></form>';
+            }).join('') || '<div class="small text-secondary mt-2">Nichts gefunden.</div>';
+            paint(out);
+        });
+    });
+    document.querySelectorAll('.wtl-change').forEach(function (d) { d.addEventListener('toggle', function () { var b = d.closest('.wtl-box').querySelector('.wtl-change-body'); b.classList.toggle('d-none', !d.open); d.querySelector('summary').textContent = d.open ? 'schließen' : 'ändern'; }); });
+})();
+</script>
 {% endblock %}
