@@ -374,10 +374,11 @@
         while (d.fi.length > n) { d.fi.pop(); }
         changed();
     });
+    // Optionen (Reihenklemmen, KNX …) – egal in welchem Reiter der Schalter steht
+    document.addEventListener('change', function (e) { var el = e.target; if (el.dataset && el.dataset.opt) { d.opts[el.dataset.opt] = el.checked; changed(); } });
     var paneF = document.querySelector('[data-pane="fi"]');
     paneF.addEventListener('change', function (e) {
         var el = e.target;
-        if (el.dataset.opt) { d.opts[el.dataset.opt] = el.checked; changed(); return; }
         var f = d.fi.find(function (x) { return x.id === el.dataset.fi; }); if (!f) { return; }
         if (el.dataset.f === 'slots') { if (el.value) { f.slots = +el.value; } else { delete f.slots; } changed(); return; }
         f[el.dataset.f] = el.dataset.f === 'typ' ? el.value : +el.value; changed();
