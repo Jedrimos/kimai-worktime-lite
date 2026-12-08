@@ -12,8 +12,17 @@
             <span class="flex-fill">{{ r.description }}{% if r.cable or r.length %}<br><small class="text-secondary">{{ r.cable }}{% if r.length %} · {{ r.length|number_format(1, ',', '')|trim('0', 'right')|trim(',', 'right') }} m{% endif %}</small>{% endif %}
                 {% if r.check.status == 'fail' or r.check.status == 'warn' %}<br><small class="{{ r.check.status == 'fail' ? 'text-danger' : 'text-warning' }}"><i class="fas fa-exclamation-triangle me-1"></i>{{ r.check.notes|join(' · ') }}</small>{% endif %}
             </span>
+            <span class="wtl-normal d-flex align-items-center gap-2">
             {% if r.check.status == 'ok' and r.device %}<i class="fas fa-check-circle text-azure" title="Querschnitt passt{{ r.check.du ? ', ΔU ' ~ r.check.du|round(1) ~ ' %' }}"></i>{% endif %}
             <i class="fas fa-pen text-secondary small"></i>
+            </span>
+            {% if not ((r.device ?? '') matches '/^\\s*(FI|RCD)/i') %}
+            <span class="wtl-sortctl gap-1">
+                <button type="submit" form="mvu{{ r.id }}" class="btn btn-sm btn-icon" title="nach oben"><i class="fas fa-arrow-up"></i></button>
+                <button type="submit" form="mvd{{ r.id }}" class="btn btn-sm btn-icon" title="nach unten"><i class="fas fa-arrow-down"></i></button>
+                {% if r.pos matches '/^Q?\\d+F\\d+$/i' %}<button type="button" class="btn btn-sm btn-icon btn-primary wtl-insert" data-cid="{{ r.id }}" data-board="{{ r.board }}" data-q="{{ r.pos|upper|replace({'Q': ''})|split('F')|first }}" data-pos="{{ r.pos }}" title="Danach eine einfügen"><i class="fas fa-plus"></i></button>{% endif %}
+            </span>
+            {% endif %}
         </summary>
         <form method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'edit'}) }}" class="row g-2 mt-2">
             <input type="hidden" name="_token" value="{{ token }}">
@@ -41,6 +50,8 @@
             {% endif %}
         </form>
     </details>
+    <form id="mvu{{ r.id }}" method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'up'}) }}" class="d-none"><input type="hidden" name="_token" value="{{ token }}"></form>
+    <form id="mvd{{ r.id }}" method="post" action="{{ path('wtl_site_circuit_action', {cid: r.id, action: 'down'}) }}" class="d-none"><input type="hidden" name="_token" value="{{ token }}"></form>
 {% endmacro %}
 {% block wtl %}
 {% set token = csrf_token('wtl_site') %}
@@ -48,6 +59,12 @@
     .wtl-fi { border-left: 4px solid #03a9f4; }
     .wtl-fi-head { background: rgba(3,169,244,.08); }
     .wtl-fils { border-left: 4px solid #7e57c2; }
+    .wtl-sortctl { display: none; }
+    .wtl-sorting .wtl-sortctl { display: inline-flex; }
+    .wtl-sortctl .btn { min-width: 2.4rem; min-height: 2.4rem; padding: 0; }
+    .wtl-sorting .wtl-normal { display: none !important; }
+    .wtl-sorting .wtl-c-row > summary { pointer-events: none; }
+    .wtl-sorting .wtl-c-row > summary .wtl-sortctl { pointer-events: auto; }
     .wtl-chip { border: 1px solid var(--tblr-border-color); border-radius: 1rem; padding: .2rem .6rem; background: var(--tblr-bg-surface); font-size: .85rem; }
     .wtl-chip.on { background: #03a9f4; border-color: #03a9f4; color: #fff; }
     #wtl-add .form-control, #wtl-add .form-select { font-size: 1rem; }
@@ -66,6 +83,7 @@
     <div class="card mb-3" data-board="{{ board }}">
         <div class="card-header py-2 d-flex align-items-center gap-2">
             <strong><i class="fas fa-th me-2"></i>{{ board ?: 'Ohne Verteiler' }}</strong>
+            <button type="button" class="btn btn-sm wtl-sortbtn" data-board="{{ board }}" title="Reihenfolge ändern / vergessene Sicherung einfügen"><i class="fas fa-sort me-1"></i>Sortieren</button>
             {% if planner[board] is defined %}<a class="btn btn-sm ms-auto" href="{{ path('wtl_board', {bid: planner[board]}) }}"><i class="fas fa-th-large me-1"></i>Planer</a>
             {% elseif board %}<form method="post" action="{{ path('wtl_board_import', {id: project.id}) }}" class="ms-auto m-0"><input type="hidden" name="_token" value="{{ csrf_token('wtl_board') }}"><input type="hidden" name="board" value="{{ board }}"><button class="btn btn-sm" title="Als Verteilerplan ansehen (Grafik, Stückliste)"><i class="fas fa-th-large me-1"></i>Als Plan</button></form>{% endif %}
         </div>
@@ -176,10 +194,16 @@
         document.querySelectorAll('#wtl-cable-chips .wtl-chip').forEach(function (c) { c.classList.remove('on'); });
         setTimeout(function () { form.scrollIntoView({behavior: 'smooth', block: 'center'}); if (kind !== 'fi') { form.description.focus({preventScroll: true}); } }, 50);
     }
-    document.querySelectorAll('.wtl-insert').forEach(function (b) { b.addEventListener('click', function () {
+    document.querySelectorAll('.wtl-sortbtn').forEach(function (b) {
+        var card = b.closest('.card[data-board]'), key = 'wtl-sort-' + b.dataset.board;
+        function set(on) { card.classList.toggle('wtl-sorting', on); b.classList.toggle('btn-primary', on); b.innerHTML = on ? '<i class="fas fa-check me-1"></i>Fertig' : '<i class="fas fa-sort me-1"></i>Sortieren'; try { sessionStorage.setItem(key, on ? '1' : ''); } catch (e) {} }
+        try { if (sessionStorage.getItem(key)) { set(true); } } catch (e) {}
+        b.addEventListener('click', function () { set(!card.classList.contains('wtl-sorting')); });
+    });
+    document.querySelectorAll('.wtl-insert').forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
         var m = b.dataset.pos.toUpperCase().match(/(\d+)F(\d+)/), next = m ? b.dataset.pos.replace(/\d+$/, String(+m[2] + 1)) : '';
         open({board: b.dataset.board, mode: 'child', q: b.dataset.q, pos: next + ' (dazwischen)', after: b.dataset.cid});
-        b.closest('details').open = false;
+        var dd = b.closest('details'); if (dd) { dd.open = false; }
     }); });
     document.querySelectorAll('.wtl-open').forEach(function (b) { b.addEventListener('click', function () { open({board: b.dataset.board, mode: b.dataset.mode, q: b.dataset.q, kind: b.dataset.kind, pos: b.dataset.pos}); }); });
     document.getElementById('wtl-add-close').addEventListener('click', function () { form.classList.add('d-none'); });
